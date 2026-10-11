@@ -128,7 +128,7 @@ test('execution reloads plugin JSON and follows the currently active library cal
   assert.deepEqual(second.getItem(secondId).tags, ['changed']); assert.deepEqual(f.library.getItem(item.item.id).tags, ['reference']);
   value.commands[0].action = 'javascript'; f.write(value);
   const before = fs.readFileSync(second.manifest);
-  assert.throws(() => manager.run('example', 'tag-reference', { ids: [secondId] }), /Unknown or invalid plugin/); unchanged(second, before);
+  assert.throws(() => manager.run('example', 'tag-reference', { ids: [secondId] }), /Unknown or invalid plugin/); unchanged(second, before); second.close();
 });
 
 test('malformed, oversized and non-UTF8 JSON produce bounded list errors without reading executable files', t => {

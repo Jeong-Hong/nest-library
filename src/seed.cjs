@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 function seedLibrary(library, projectRoot) {
-  if (library.snapshot().items.length || library.snapshot().folders.length) return;
+  if (library.count() || library.meta.folders.length) return;
   const sampleRoot = path.join(projectRoot, 'samples');
   fs.mkdirSync(sampleRoot, { recursive: true });
   const designs = [

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 function checkedURL(input){const url=new URL(input);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.href.length>8192)throw new Error('HTTP/HTTPS 주소를 입력해 주세요.');return url.href;}
 class CaptureService{
- constructor(dataRoot,getLibrary,{screenshot}={}){this.root=path.join(dataRoot,'incoming');this.getLibrary=getLibrary;this.screenshot=screenshot;fs.mkdirSync(this.root,{recursive:true});}
+ constructor(dataRoot,getLibrary,{screenshot,importer}={}){this.root=path.join(dataRoot,'incoming');this.getLibrary=getLibrary;this.screenshot=screenshot;this.importer=importer;fs.mkdirSync(this.root,{recursive:true});}
  guard(){let p=path.parse(this.root).root;for(const part of this.root.slice(p.length).split(path.sep).filter(Boolean)){p=path.join(p,part);if(fs.lstatSync(p).isSymbolicLink())throw new Error('Capture directory links are forbidden');}}
  async capture({url='',title='',mode='bookmark',imageData,text='',folderId=null,tags=[]}={}){
    this.guard();if(url)url=checkedURL(url);if(!['bookmark','download','screenshot','image','text'].includes(mode))throw new Error('Unknown capture mode');
@@ -22,7 +22,7 @@ class CaptureService{
    }
    if(bytes.length>50*1024*1024)throw new Error('Capture limit: 50 MiB');
    const file=path.join(this.root,crypto.randomUUID()+'.'+ext);fs.writeFileSync(file,bytes,{flag:'wx'});
-   try{const library=this.getLibrary(),result=library.importFiles([file],{folderId,tags});if(result.added.length){const item=result.added[0];library.updateItems([item.id],{name:title.trim()||'수집한 자료',url,notes:mode==='bookmark'?'웹 북마크':mode==='screenshot'?'웹 페이지 캡처':''});}return result;}
+   try{const library=this.getLibrary(),result=await (this.importer?this.importer(library,[file],{folderId,tags}):library.importFiles([file],{folderId,tags}));library.refresh?.();if(result.added.length){const item=result.added[0];library.updateItems([item.id],{name:title.trim()||'수집한 자료',url,notes:mode==='bookmark'?'웹 북마크':mode==='screenshot'?'웹 페이지 캡처':''});}return result;}
    finally{this.guard();if(fs.existsSync(file))fs.unlinkSync(file);}
  }
 }

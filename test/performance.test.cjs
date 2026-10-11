@@ -9,6 +9,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const { Library, assertSafePath } = require('../src/store.cjs');
+const { Library: JSONLibrary } = require('../src/legacy-store.cjs');
 const { SearchIndex } = require('../src/search-index.cjs');
 
 const rounded = value => Math.round(value * 100) / 100;
@@ -50,7 +51,7 @@ test('10,000 owned records retain exact search results, page limits, cache reuse
   const ownSeed = initial.resolveItemFile(seed.id);
   // Ordinary imports deduplicate these equal bytes. Directly author a synthetic
   // fixture manifest to model a large library without importing external assets.
-  const manifest = JSON.parse(fs.readFileSync(initial.manifest, 'utf8'));
+  const manifest = initial.exportState();
   manifest.items = Array.from({ length: 10000 }, (_, index) => {
     const id = index === 0 ? seed.id : crypto.randomUUID();
     const fileName = index === 0 ? seed.fileName : `${id}.txt`;
@@ -66,7 +67,7 @@ test('10,000 owned records retain exact search results, page limits, cache reuse
     };
   });
   manifest.revision++;
-  fs.writeFileSync(initial.manifest, JSON.stringify(manifest));
+  initial._commit(manifest, { recordHistory: false });
   const generatingMs = performance.now() - generating;
   initial.close();
   assert.equal(fs.readdirSync(initial.files).length, 10000);
@@ -77,15 +78,13 @@ test('10,000 owned records retain exact search results, page limits, cache reuse
   const cold = measured(() => library.queryPage({ search: 'benchmarkneedle' }));
   assert.deepEqual(cold.result.items.map(item => item.id), [needleId]);
   assert.equal(library.getSearchIndexInfo().ready, true, library.getSearchIndexInfo().error);
-  assert.equal(library.getSearchIndexInfo().rebuilds, 1);
+  assert.equal(library.getSearchIndexInfo().rebuilds, 0);
   const warmMs = medianSearch(library, 'benchmarkneedle', [needleId]);
-  assert.equal(library.getSearchIndexInfo().rebuilds, 1);
+  assert.equal(library.getSearchIndexInfo().rebuilds, 0);
 
-  const indexed = library._searchIndex;
-  library._searchIndex = new SearchIndex(libraryRoot, { assertSafePath, DatabaseSync: null });
-  const fallbackMs = medianSearch(library, 'benchmarkneedle', [needleId]);
-  assert.equal(library.getSearchIndexInfo().available, false);
-  library._searchIndex.close(); library._searchIndex = indexed;
+  const reference=Object.create(JSONLibrary.prototype);reference.state=library.exportState();reference.root=library.root;reference.files=library.files;reference.manifest=library.manifest;reference._assertWritable=()=>{};
+  reference._searchIndex=new SearchIndex(library.root,{assertSafePath,DatabaseSync:null});
+  const fallbackMs=medianSearch(reference,'benchmarkneedle',[needleId]);assert.equal(reference.getSearchIndexInfo().available,false);reference.close();
 
   const page = measured(() => library.queryPage({ sort: 'name', order: 'asc' }, { offset: 9400, limit: 200 }));
   assert.equal(page.result.items.length, 200);
@@ -125,7 +124,7 @@ test('10,000 owned records retain exact search results, page limits, cache reuse
     loadMs: rounded(loading.ms), coldSearchMs: rounded(cold.ms), warmSearchMedianMs: rounded(warmMs), fallbackSearchMedianMs: rounded(fallbackMs),
     queryPage200Ms: rounded(page.ms), getItem100Ms: rounded(lookups.ms), mediaBatch100CommitMs: rounded(mediaBatch.ms), mediaRefreshMs: rounded(mediaRefresh.ms),
     editCommitMs: rounded(edit.ms), editRefreshMs: rounded(editRefresh.ms), restartLoadMs: rounded(restarting.ms), restartSearchMs: rounded(restartSearch.ms),
-    rssMiB: rounded(process.memoryUsage().rss / 1024 / 1024), indexBytes: fs.statSync(path.join(libraryRoot, 'cache', 'search-index.sqlite')).size,
+    rssMiB: rounded(process.memoryUsage().rss / 1024 / 1024), indexBytes: fs.statSync(restarted.manifest).size,
     knownSearches: { aftereditneedle: 1, benchmarkneedle: 1, 'collection-21': 100, 'series-1': 1000 },
   };
   const verification = path.resolve(__dirname, '../work/verification');

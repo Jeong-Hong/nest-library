@@ -1,0 +1,289 @@
+{
+  "passed": true,
+  "createdAt": "2026-10-11T15:44:11.496Z",
+  "fixtureDirectory": "generated under work/scale-fixtures",
+  "libraryRoot": "isolated generated SQLite library",
+  "sceneCount": 24,
+  "distinctPixelScenes": 24,
+  "encoding": "JPEG with unique COM IDs",
+  "resolutions": [
+    {
+      "width": 1280,
+      "height": 720,
+      "bytes": 9385
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bytes": 20799
+    },
+    {
+      "width": 2048,
+      "height": 1536,
+      "bytes": 31774
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "bytes": 83280
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "bytes": 12580
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bytes": 32949
+    },
+    {
+      "width": 2048,
+      "height": 1536,
+      "bytes": 53354
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "bytes": 147741
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "bytes": 18801
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bytes": 32673
+    },
+    {
+      "width": 2048,
+      "height": 1536,
+      "bytes": 44876
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "bytes": 89613
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "bytes": 13262
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bytes": 24854
+    },
+    {
+      "width": 2048,
+      "height": 1536,
+      "bytes": 34317
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "bytes": 84193
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "bytes": 10788
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bytes": 21343
+    },
+    {
+      "width": 2048,
+      "height": 1536,
+      "bytes": 29954
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "bytes": 78329
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "bytes": 14461
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bytes": 36160
+    },
+    {
+      "width": 2048,
+      "height": 1536,
+      "bytes": 57449
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "bytes": 150419
+    }
+  ],
+  "phases": [
+    {
+      "records": 10000,
+      "ownedImageFiles": 10000,
+      "ownedImageBytes": 472997819,
+      "startupMs": 80.47,
+      "firstPage200Ms": 3.23,
+      "tailPage200Ms": 2.26,
+      "keywordSearchMs": 4.74,
+      "tagFilterMs": 5.5,
+      "singleItemEditMs": 2.52,
+      "fullMetadataReads": 0,
+      "rssMiB": 194.28
+    },
+    {
+      "records": 30000,
+      "ownedImageFiles": 30000,
+      "ownedImageBytes": 1419060604,
+      "startupMs": 206.33,
+      "firstPage200Ms": 3.63,
+      "tailPage200Ms": 5.3,
+      "keywordSearchMs": 7.44,
+      "tagFilterMs": 8.17,
+      "singleItemEditMs": 4.22,
+      "fullMetadataReads": 0,
+      "rssMiB": 204.75
+    },
+    {
+      "records": 100000,
+      "ownedImageFiles": 100000,
+      "ownedImageBytes": 4730185319,
+      "startupMs": 703.75,
+      "firstPage200Ms": 9.4,
+      "tailPage200Ms": 14.41,
+      "keywordSearchMs": 25.23,
+      "tagFilterMs": 31.41,
+      "singleItemEditMs": 2.48,
+      "fullMetadataReads": 0,
+      "rssMiB": 242.57
+    }
+  ],
+  "checks": [
+    "normal worker import of 24 real 0.9–8.3 MP JPEG files",
+    "10k, 30k and 100k distinct ordinary JPEG files, SQL pages and incremental writes",
+    "100k relational manual ranks and single-row edits without whole-library reads",
+    "512 real image analyses and 512 cold thumbnail decodes with a responsive parent thread",
+    "cross-page selection and batch edits retain both real image records",
+    "100k selected real assets edit and undo through background transactions",
+    "100k actual Electron view, virtual grid/masonry/list, bounded selection cache and resumed background analysis",
+    "restart, SQLite integrity, original test sources and stored image hashes"
+  ],
+  "limitations": [
+    "Generated scenes, not a corpus of 100,000 different photographs.",
+    "Images are up to 8.3 MP; RAW/HEIC and 20+ MP decoding are outside this test.",
+    "AI ANN indexing is not part of this change."
+  ],
+  "generationMs": 62154.84,
+  "manual": {
+    "set100kOrderMs": 1519.26,
+    "firstPageMs": 952.49,
+    "singleEditAfterOrderMs": 4.1
+  },
+  "background": {
+    "analyzedImages": 512,
+    "analysisMs": 3395.66,
+    "decodedThumbnails": 512,
+    "thumbnailMs": 2720.74,
+    "mainHeartbeatTicks": 466,
+    "maxHeartbeatGapMs": 109,
+    "peakRSSMiB": 566.66,
+    "workers": {
+      "workers": 2,
+      "active": 0,
+      "queued": 0,
+      "completed": 1049,
+      "failed": 0,
+      "maxActive": 2
+    }
+  },
+  "ui": {
+    "firstViewMs": 3894.97,
+    "initial": {
+      "total": 100000,
+      "offset": 0,
+      "loaded": 200,
+      "cached": 200,
+      "domCards": 20,
+      "selected": 0
+    },
+    "scrolled": {
+      "total": 100000,
+      "offset": 200,
+      "loaded": 200,
+      "cached": 201,
+      "domCards": 20,
+      "selected": 2
+    },
+    "allSelected": {
+      "total": 100000,
+      "offset": 0,
+      "loaded": 200,
+      "cached": 1000,
+      "domCards": 20,
+      "selected": 100000
+    },
+    "bulk100kEditMs": 26321.77,
+    "bulk100kUndoMs": 26837.85,
+    "analysis": {
+      "total": 88,
+      "completed": 88,
+      "failed": 0,
+      "queued": 0,
+      "active": 0,
+      "paused": false,
+      "workers": {
+        "workers": 2,
+        "active": 0,
+        "queued": 0,
+        "completed": 142,
+        "failed": 0,
+        "maxActive": 2
+      }
+    },
+    "storage": {
+      "backend": "sqlite",
+      "rows": 100000,
+      "fullReads": 0,
+      "rowsWritten": 90,
+      "commits": 92
+    },
+    "mainMemory": {
+      "rssMiB": 720.32,
+      "heapMiB": 62.89
+    },
+    "rendererHeapMiB": 10.63
+  },
+  "freshPackagedView": {
+    "passed": true,
+    "version": "0.4.0",
+    "packaged": true,
+    "results": [
+      "all 100k bulk edits were undone, with no full metadata load at startup",
+      "100k selection and focused Escape clear the actual renderer selection",
+      "fresh 100k view has bounded cards, complete thumbnails and idle workers"
+    ],
+    "memory": {
+      "rssMiB": 205.66,
+      "heapMiB": 13.37
+    },
+    "view": {
+      "total": 100000,
+      "offset": 0,
+      "loaded": 200,
+      "cached": 1000,
+      "domCards": 20,
+      "selected": 0
+    }
+  }
+}

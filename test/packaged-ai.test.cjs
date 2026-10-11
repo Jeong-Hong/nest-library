@@ -1,14 +1,15 @@
+const {waitFor}=require('./wait.cjs');
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),{_electron}=require('playwright-core');
 const root=path.resolve(__dirname,'..'),version=require('../package.json').version,run='packaged-ai-'+Date.now(),out=path.join(root,'work/verification');fs.mkdirSync(out,{recursive:true});
 const env={...process.env,NEST_TEST_MODE:'1',NEST_TEST_RUN:run,TEMP:path.join(root,'work/tmp'),TMP:path.join(root,'work/tmp')};delete env.ELECTRON_RUN_AS_NODE;let app;
 (async()=>{try{
   app=await _electron.launch({executablePath:path.join(root,'desktop-v'+version,'NestLibrary.exe'),args:[],env,timeout:30000});
-  const page=await app.firstWindow();await page.waitForFunction(()=>window.library&&document.querySelectorAll('.item-card').length===12);
+  const page=await app.firstWindow();await waitFor(page,()=>window.library&&document.querySelectorAll('.item-card').length===12);
   const info=await page.evaluate(()=>library.info());assert.equal(info.version,version);assert.equal(info.testMode,true);assert.ok(info.root.startsWith(path.join(root,'work/ui-tests',run)));
-  await page.click('#ai-button');await page.waitForFunction(()=>document.getElementById('ai-dialog').open);assert.equal(await page.inputValue('#ai-vision-model'),'gemma4:e4b');
+  await page.click('#ai-button');await waitFor(page,()=>document.getElementById('ai-dialog').open);assert.equal(await page.inputValue('#ai-vision-model'),'gemma4:e4b');
   const status=await page.evaluate(()=>library.aiStatus());assert.equal(status.config.autoTag,false);assert.equal(status.config.autoIndex,false);
-  await page.click('#ai-settings summary');await page.fill('#ai-max-tags','5');await page.click('#ai-save');await page.waitForFunction(()=>document.getElementById('ai-save').textContent==='저장 완료 ✓');assert.match(await page.textContent('#ai-settings-status'),/저장 완료/);assert.equal((await page.evaluate(()=>library.aiStatus())).config.maxTags,5);
+  await page.click('#ai-settings summary');await page.fill('#ai-max-tags','5');await page.click('#ai-save');await waitFor(page,()=>document.getElementById('ai-save').textContent==='저장 완료 ✓');assert.match(await page.textContent('#ai-settings-status'),/저장 완료/);assert.equal((await page.evaluate(()=>library.aiStatus())).config.maxTags,5);
   await page.evaluate(()=>{document.getElementById('ai-max-tags').dispatchEvent(new Event('change',{bubbles:true}));});assert.match(await page.textContent('#ai-settings-status'),/저장 완료/);assert.equal(await page.textContent('#ai-save'),'저장 완료 ✓');
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const screenshot=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG().toString('base64'));fs.writeFileSync(path.join(out,'ai-settings-saved.png'),Buffer.from(screenshot,'base64'));await page.click('#ai-close');
@@ -16,7 +17,8 @@ const env={...process.env,NEST_TEST_MODE:'1',NEST_TEST_RUN:run,TEMP:path.join(ro
   assert.equal(await app.evaluate(({clipboard})=>typeof clipboard.readImage),'undefined');
   const nativeRead=await app.evaluate(async({clipboard})=>{const items=await clipboard.read();if(!Array.isArray(items))throw new Error('Unexpected native clipboard response');for(const item of items){const type=item.types.find(type=>type==='text/plain'||type==='image/png');if(type){const blob=await item.getType(type);if(typeof blob.arrayBuffer!=='function'||typeof blob.size!=='number')throw new Error('Unexpected native clipboard payload');}}return true;});assert.equal(nativeRead,true);
   await app.evaluate(({clipboard,ClipboardItem},bytes)=>{clipboard.read=async()=>[new ClipboardItem({'image/png':new Blob([Buffer.from(bytes)],{type:'image/png'}),'text/plain':'https://example.com/package-fixture'})];},Array.from(png));
-  await page.click('#paste-button');await page.waitForFunction(()=>document.querySelectorAll('.item-card').length===13);
+  await page.click('#paste-button');await waitFor(page,()=>document.querySelectorAll('.item-card').length===13);
   const image=(await page.evaluate(()=>library.snapshot())).items.find(item=>item.name==='클립보드 이미지');assert.equal(image.ext,'png');assert.equal(image.width,32);assert.equal(image.height,24);
-  const result={passed:true,version,model:status.config.visionModel,embeddingModel:'google/embeddinggemma-2',testMode:info.testMode,aiButton:true,settingsSaveFeedback:true,currentClipboardImage:true,nativeClipboardRead:nativeRead};fs.writeFileSync(path.join(out,'packaged-ai-results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+  assert.equal(info.storage.backend,'sqlite');assert.equal(info.storage.fullReads,0);const decoded=await page.evaluate(id=>library.inspectMedia(id),image.id);assert.match(decoded.perceptualHash,/^[a-f0-9]{16}$/);await waitFor(page,id=>document.querySelector('#card-'+id+' .thumbnail img')?.naturalWidth===32,image.id);
+  const result={passed:true,version,model:status.config.visionModel,embeddingModel:'google/embeddinggemma-2',testMode:info.testMode,aiButton:true,settingsSaveFeedback:true,currentClipboardImage:true,nativeClipboardRead:nativeRead,sqliteStorage:true,backgroundImageAnalysis:true,workerThumbnails:true};fs.writeFileSync(path.join(out,'packaged-ai-results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
 }catch(error){console.error(error);process.exitCode=1;}finally{await app?.close();}})();

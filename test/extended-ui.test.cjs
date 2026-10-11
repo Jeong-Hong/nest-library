@@ -1,3 +1,4 @@
+const {waitFor}=require('./wait.cjs');
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,7 +12,7 @@ delete env.ELECTRON_RUN_AS_NODE;
 let app, page, folderId, itemId;
 const results = [], errors = [];
 async function check(name, fn) { await fn(); results.push({ name, passed: true }); console.log('PASS ' + name); }
-async function closed() { await page.waitForFunction(() => !document.getElementById('form-dialog').open); }
+async function closed() { await waitFor(page,() => !document.getElementById('form-dialog').open); }
 async function snapshot() { return page.evaluate(() => library.snapshot()); }
 async function folderContext(action) { await page.locator('[data-folder-id="' + folderId + '"]').click({ button: 'right' }); await page.locator('#folder-context-' + action).click(); }
 async function tagOperation(action, sources, target) {
@@ -26,7 +27,7 @@ async function tagOperation(action, sources, target) {
   page = await app.firstWindow(); page.setDefaultTimeout(10000);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.waitForFunction(() => document.querySelectorAll('.item-card').length === 12);
+  await waitFor(page,() => document.querySelectorAll('.item-card').length === 12);
   itemId = (await snapshot()).items[0].id;
   await check('folder rename, move, auto tags and item assignment through UI', async () => {
     const parentId = (await snapshot()).folders[0].id;
@@ -45,7 +46,7 @@ async function tagOperation(action, sources, target) {
     await page.locator('#card-' + itemId).click();
     await page.locator('#field-folders input[value="' + folderId + '"]').check();
     await page.locator('#inspector-save').click();
-    await page.waitForFunction(async id => (await library.snapshot()).items.find(i => i.id === id).tags.includes('프로젝트'), itemId);
+    await waitFor(page,async id => (await library.snapshot()).items.find(i => i.id === id).tags.includes('프로젝트'), itemId);
     const folder = (await snapshot()).folders.find(f => f.id === folderId);
     assert.equal(folder.name, '개인 컬렉션'); assert.equal(folder.parentId, null);
   });
@@ -67,7 +68,7 @@ async function tagOperation(action, sources, target) {
   await check('folder subtree deletion preserves every asset and removes memberships', async () => {
     const child = await page.evaluate(id => library.createFolder({ name: '하위 검증', parentId: id }), folderId);
     await page.evaluate(({ id, childId }) => library.updateItems([id], { folderIds: [childId] }), { id: itemId, childId: child.id });
-    await page.reload(); await page.waitForFunction(() => document.querySelectorAll('.item-card').length === 12);
+    await page.reload(); await waitFor(page,() => document.querySelectorAll('.item-card').length === 12);
     const bytes = await page.evaluate(async id => (await fetch(library.mediaUrl(id))).text(), itemId);
     await folderContext('delete');
     assert.ok((await page.locator('#folder-delete-explanation').textContent()).length > 10);
@@ -84,7 +85,7 @@ async function tagOperation(action, sources, target) {
     const groupId = (await snapshot()).tagGroups.find(g => g.name === '내 분류').id;
     await page.locator('[data-tag-group-id="' + groupId + '"] [data-tag-group-action="delete"]').click();
     await page.locator('#dialog-submit').click(); await closed();
-    await page.reload(); await page.waitForFunction(() => document.querySelectorAll('.item-card').length === 12);
+    await page.reload(); await waitFor(page,() => document.querySelectorAll('.item-card').length === 12);
     const state = await snapshot();
     assert.ok(!state.tagGroups.some(g => g.id === groupId));
     assert.ok(!state.items.some(i => i.tags.includes('컬렉션')));

@@ -1,10 +1,10 @@
-# Nest Library 0.3.1
+# Nest Library 0.4.0
 
 Eagle의 기능과 사용 흐름을 정적 분석하고 독립 코드로 재구현한 개인용 로컬 자료 관리 앱입니다. 위치는 D:\Projects\EagleReplica입니다. 원본 Eagle 실행 코드·아이콘·로고·네이티브 DLL을 앱에 포함하지 않았습니다.
 
 ## 실행
 
-start-packaged.cmd를 더블클릭합니다. desktop-v0.3.1\NestLibrary.exe를 직접 실행해도 됩니다. 전체 프로젝트 폴더 구조를 유지해 주세요. 전용 실행 파일은 Node/PATH를 바꾸지 않고 실행되며 기존 start.cmd도 소스 실행용으로 사용할 수 있습니다. 두 실행 방식은 같은 독립 data 폴더를 사용합니다.
+start-packaged.cmd를 더블클릭합니다. desktop-v0.4.0\NestLibrary.exe를 직접 실행해도 됩니다. 전체 프로젝트 폴더 구조를 유지해 주세요. 전용 실행 파일은 Node/PATH를 바꾸지 않고 실행되며 기존 start.cmd도 소스 실행용으로 사용할 수 있습니다. 두 실행 방식은 같은 독립 data 폴더를 사용합니다.
 
 첫 라이브러리에는 직접 만든 샘플 12개가 들어 있습니다. 파일/폴더 가져오기는 원본을 보존하고 복사합니다. Eagle 설치 경로, .library 경로, 링크 경유 입력은 제외합니다. 기존 Eagle 라이브러리를 자동으로 찾아 읽거나 수정하지 않습니다.
 
@@ -22,15 +22,15 @@ Ctrl+F 검색, Ctrl+I 또는 Ctrl+O 파일 가져오기, 라이브러리에서 C
 
 ## 저장 및 복구
 
-data/library: 자체 파일 복사본과 JSON. data/profile: 자체 프로필. data/cache: 재생성 가능한 검색/썸네일. data/backups: 검증 백업. data/restored-libraries: 복구한 별도 라이브러리. data/exports: 내보낸 메타데이터. data/ai: 로컬 AI 설정과 벡터 색인. 복구 후 선택은 data/library-location.json에 유지합니다. 원래 라이브러리는 보존합니다.
+data/library: 자체 파일 복사본과 SQLite 메타데이터. 이전 JSON은 전환 후 보존본. data/profile: 자체 프로필. data/cache: 용량 제한 썸네일 캐시. data/backups: 검증 백업. data/restored-libraries: 복구한 별도 라이브러리. data/exports: 내보낸 메타데이터. data/ai: 로컬 AI 설정과 벡터 색인. 복구 후 선택은 data/library-location.json에 유지합니다. 원래 라이브러리는 보존합니다.
 
 실행 파일은 src/ui의 배포 사본, Electron 44.7.0 및 고정 의존성을 포함합니다. data의 자료는 실행 패키지에 복사하지 않습니다. runtime/node-v24.21.0-win-x64는 개발용이며 전역 설치를 사용하지 않습니다. 작업/검증 자료는 work, 소스·분석·문서는 프로젝트 안에 있습니다.
 
 ## 검증과 제한
 
-기존 저장 계층 96개·성능1개·실제 UI 41개 검증에 로컬 AI 저장 검증16개·AI UI6개·실제 모델6개·0.3.0 패키지 검증을 추가했습니다. Windows 파일 symlink fixture1개는 권한으로 건너뛰었습니다. 0.3.1의 클립보드·설정 저장 표시 수정과 검증은 docs/FIXES-0.3.1.md에 기록했습니다. 기능별 차이는 docs/features.md, 실측과 검증은 docs/VALIDATION.md 및 docs/AI-VALIDATION.md, 단계별 결과는 docs/NEXT-PASS.md를 확인하세요. Eagle 전체와 완전히 같은 앱이라는 보장은 하지 않습니다.
+0.4.0은 SQLite 저장소, DB 페이지 조회, 화면 가상화와 백그라운드 분석을 적용했습니다. 단위 검사 134개 중 133개와 실제 UI 49개, 10만 JPEG 부하 검증 및 실행 패키지가 통과했습니다. Windows 링크 fixture 1개는 권한으로 건너뛰었습니다. 범위·실측·전환 방식은 docs/PERFORMANCE-0.4.0.md에 기록했습니다. 기능별 차이는 docs/features.md, 이전 검증은 docs/VALIDATION.md·AI-VALIDATION.md·FIXES-0.3.1.md를 확인하세요. Eagle 전체와 완전히 같은 앱이라는 보장은 하지 않습니다.
 
-전용 RAW/HEIC·AI/EPS·Sketch/FIG·Blend/FBX·Office 렌더러와 Eagle 플러그인/라이브러리 형식 호환은 미지원입니다. 로컬 AI 검색·태깅은 Gemma 4 E4B와 EmbeddingGemma 2를 사용합니다. 영상 코덱과 대형 PSD/3D는 지원 범위에 제한이 있고 10만 고해상도 라이브러리는 미검증입니다. 휴지통은 비파괴이며 영구 삭제 기능은 없습니다.
+전용 RAW/HEIC·AI/EPS·Sketch/FIG·Blend/FBX·Office 렌더러와 Eagle 플러그인/라이브러리 형식 호환은 미지원입니다. 로컬 AI 검색·태깅은 Gemma 4 E4B와 EmbeddingGemma 2를 사용합니다. 영상 코덱과 대형 PSD/3D는 지원 범위에 제한이 있습니다. 24개 장면을 반복한 10만 JPEG 파일까지 별도 검증했으며, 서로 다른 사진 10만 장과 20 MP 초과 자료는 미검증입니다. 휴지통은 비파괴이며 영구 삭제 기능은 없습니다.
 
 개발 검증: dev.cmd run test:unit, dev.cmd run test:ui, dev.cmd run test:media. 전체 순차 검증은 dev.cmd run test:all, 실행 패키지 재생성은 dev.cmd run build:desktop 입니다. 결과는 work/verification에 기록합니다. 분석 근거는 docs/analysis.md·remaining-analysis.md 및 analysis/evidence에 보존했습니다.
 
@@ -45,7 +45,7 @@ npm ci
 npm start
 ```
 
-실행 파일 생성: npm run build:desktop. 전체 검증: npm run test:all. 저장 계층 검증: npm run test:unit. PC 전용 dev.cmd는 기존 runtime이 있을 때 사용할 수 있습니다. 선택적 브라우저 실기 검사에는 설치된 Edge 또는 Chrome이 필요합니다.
+실행 파일 생성: npm run build:desktop. 전체 검증: npm run test:all. 실제 JPEG 10만 개 별도 부하 검증: npm run test:scale. 저장 계층 검증: npm run test:unit. PC 전용 dev.cmd는 기존 runtime이 있을 때 사용할 수 있습니다. 선택적 브라우저 실기 검사에는 설치된 Edge 또는 Chrome이 필요합니다.
 
 원본 Eagle은 실행에 필요하지 않습니다. 재생성 가능한 검증 요약은 docs/verification, 실제 화면은 docs/images/overview.png에 보관했습니다.
 

@@ -1,3 +1,4 @@
+const {waitFor}=require('./wait.cjs');
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,19 +35,19 @@ async function main() {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', message => { if (message.type() === 'error') diagnostics.push(message.text()); });
   page.on('requestfailed', request => diagnostics.push(request.url() + ': ' + request.failure()?.errorText));
-  await page.waitForFunction(() => document.querySelectorAll('.item-card').length === 12);
+  await waitFor(page,() => document.querySelectorAll('.item-card').length === 12);
   const pdfData = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.printToPDF({ printBackground: true })).toString('base64'));
   fs.writeFileSync(pdfFile, Buffer.from(pdfData, 'base64'));
   await app.evaluate(({ dialog }, files) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: files }); }, [audioFile, textFile, pdfFile]);
   await page.locator('#import-button').click();
-  await page.waitForFunction(() => document.querySelectorAll('.item-card').length === 15);
+  await waitFor(page,() => document.querySelectorAll('.item-card').length === 15);
   const items = await page.evaluate(() => library.snapshot());
   const audioId = items.items.find(i => i.ext === 'wav').id;
   const pdfId = items.items.find(i => i.ext === 'pdf').id;
   const textId = items.items.find(i => i.ext === 'txt').id;
   await check('WAV preview loads duration and byte ranges', async () => {
     await page.locator('#card-' + audioId).dblclick();
-    await page.waitForFunction(() => document.querySelector('#preview-content audio')?.readyState >= 1);
+    await waitFor(page,() => document.querySelector('#preview-content audio')?.readyState >= 1);
     assert.equal(await page.locator('#preview-content audio').evaluate(i => i.duration), 1);
     const response = await page.evaluate(async id => { const r = await fetch(library.mediaUrl(id), { headers: { Range: 'bytes=0-3' } }); return { status: r.status, range: r.headers.get('Content-Range'), body: await r.text() }; }, audioId);
     assert.equal(response.status, 206); assert.equal(response.body, 'RIFF');
@@ -55,7 +56,7 @@ async function main() {
   });
   await check('text preview is inert and preserves markup literally', async () => {
     await page.locator('#card-' + textId).dblclick();
-    await page.waitForFunction(() => document.querySelector('#preview-content pre')?.textContent.includes('<script>'));
+    await waitFor(page,() => document.querySelector('#preview-content pre')?.textContent.includes('<script>'));
     assert.equal(await page.locator('#preview-content script').count(), 0);
     assert.ok(await page.locator('#preview-content pre').textContent().then(t => t.startsWith('개인 자료')));
     await page.locator('#preview-close').click();
@@ -65,7 +66,7 @@ async function main() {
     assert.equal(signature, '%PDF-');
     await page.locator('#card-' + pdfId).dblclick();
     const iframe = page.locator('#preview-content iframe'); await iframe.waitFor();
-    await page.waitForFunction(() => document.querySelector('#preview-content iframe')?.src.startsWith('media://library/'));
+    await waitFor(page,() => document.querySelector('#preview-content iframe')?.src.startsWith('media://library/'));
     // Chromium's PDF document creates an embedded PDF plug-in, then a viewer frame.
     await page.waitForTimeout(2000);
     const frames = [];

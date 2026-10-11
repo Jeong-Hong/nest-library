@@ -15,6 +15,8 @@ const { PluginManager } = require('./plugins.cjs');
 const { importFolder } = require('./folder-import.cjs');
 const { AIService } = require('./ai.cjs');
 const { readClipboardCapture } = require('./clipboard.cjs');
+const { WorkerPool } = require('./worker-pool.cjs');
+const { AnalysisQueue } = require('./analysis-queue.cjs');
 
 const codeRoot = path.resolve(__dirname, '..');
 const identity = JSON.parse(fs.readFileSync(path.join(codeRoot, '.project-identity.json'), 'utf8'));
@@ -49,12 +51,12 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'thumb', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'preview', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
-let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService;
+let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, backgroundPool, analysisQueue;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 const uiRoot = path.join(codeRoot, 'ui');
 const pdfViewerOrigin = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: thumb: preview: data: blob:; media-src media: blob:; font-src 'self' media:; frame-src media:; connect-src 'self' media: blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'";
-const uiFiles = new Set(['index.html','app.css','app.js','ai-ui.js','ai.css','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
+const uiFiles = new Set(['index.html','app.css','app.js','ai-ui.js','ai.css','virtual-layout.js','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 function mediaFile(id) {
@@ -118,11 +120,11 @@ function registerProtocols() {
       const url = new URL(request.url);
       if (url.hostname !== 'library') return new Response('Not found', { status: 404 });
       const { item, file, stat } = mediaFile(decodeURIComponent(url.pathname.slice(1)));
-      if (item.kind === 'image' && ['svg', 'gif', 'webp'].includes(item.ext.toLowerCase())) return streamFile(file, item.mime, null, stat);
+
       if (!['image', 'video', 'document'].includes(item.kind) && item.ext !== 'psd') return placeholder(item);
       const buffer = await thumbnailCache.get(item.sha256+':'+item.ext, async () => {
         let image;
-        if (item.ext === 'psd') image = nativeImage.createFromBuffer(decodePSD(file).png);
+        if (item.kind === 'image' || item.ext === 'psd') return Buffer.from(await backgroundPool.run('thumbnail',{root:library.root,itemId:item.id},10));
         else try { image = await nativeImage.createThumbnailFromPath(file, { width: 640, height: 640 }); } catch { image = nativeImage.createFromPath(file); }
         if (!image || image.isEmpty()) return null;
         const size=image.getSize(),scale=Math.min(1,640/size.width,640/size.height);
@@ -132,33 +134,28 @@ function registerProtocols() {
       return new Response(buffer, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } });
     } catch { return new Response('Not found', { status: 404 }); }
   });
-  protocol.handle('preview', request => {
-    try { const url=new URL(request.url);if(url.hostname!=='library')throw new Error('Invalid origin');const {item,file}=mediaFile(decodeURIComponent(url.pathname.slice(1)));if(item.ext!=='psd')return new Response('Unsupported',{status:415});return new Response(decodePSD(file).png,{headers:{'Content-Type':'image/png','Cache-Control':'no-store'}}); }
+  protocol.handle('preview', async request => {
+    try { const url=new URL(request.url);if(url.hostname!=='library')throw new Error('Invalid origin');const {item,file}=mediaFile(decodeURIComponent(url.pathname.slice(1)));if(item.ext!=='psd')return new Response('Unsupported',{status:415});return new Response(Buffer.from(await backgroundPool.run('previewPSD',{root:library.root,itemId:item.id},10)),{headers:{'Content-Type':'image/png','Cache-Control':'no-store'}}); }
     catch { return new Response('Preview unavailable',{status:422}); }
   });
 }
-async function analyzeImported(result, target=library, {automaticAI=true}={}) {
-    const entries=[];
-    for(const item of result.added||[]){
-      if(item.kind==='image'||item.ext==='psd'||item.ext==='wav'){
-        try{const metadata=await inspectMedia(item,target.resolveItemFile(item.id),nativeImage);if(Object.keys(metadata).length)entries.push({id:item.id,patch:metadata});}
-        catch(error){entries.push({id:item.id,patch:{previewStatus:'unsupported',mediaError:String(error.message).slice(0,2048)}});}
-      }
-    }
-    for(let offset=0;offset<entries.length;offset+=1000)target.updateMediaMetadataBatch(entries.slice(offset,offset+1000));
-    if(automaticAI)aiService?.imported(result,target);
-    return result;
+async function analyzeImported(result,target=library,{automaticAI=true}={}){
+  library.refresh();if(result.added?.length)library.clearMetadataHistory();
+  analysisQueue.enqueue(result.added||[],target,automaticAI);
+  if(automaticAI)aiService?.imported({added:(result.added||[]).filter(item=>item.kind!=='image'&&!['psd','wav'].includes(item.ext))},target);
+  return result;
 }
-async function prepareAIImage(item,file){
-  if(item.size>200*1024*1024||(item.width&&item.height&&item.width*item.height>20e6))throw new Error('AI 이미지 분석은 200 MiB / 20 MP 이하를 지원합니다.');
-  if(item.kind!=='image'&&item.ext!=='psd')throw new Error('이미지 자료를 선택해 주세요.');
-  let image=item.ext==='psd'?nativeImage.createFromBuffer(decodePSD(file).png):nativeImage.createFromPath(file);
-  if(!image||image.isEmpty())throw new Error('이 형식은 AI 분석용 이미지로 변환할 수 없습니다. PNG/JPEG/WebP 또는 지원되는 PSD를 사용해 주세요.');
-  const size=image.getSize();if(size.width*size.height>20e6)throw new Error('AI 이미지 분석은 20 MP 이하를 지원합니다.');
-  const scale=Math.min(1,1024/size.width,1024/size.height);
-  image=image.resize({width:Math.max(1,Math.round(size.width*scale)),height:Math.max(1,Math.round(size.height*scale))});
-  const png=image.toPNG();if(png.length>8*1024*1024)throw new Error('AI 분석용 이미지가 8 MiB를 초과합니다.');return png;
+async function prepareAIImage(item){return Buffer.from(await backgroundPool.run('aiImage',{root:library.root,itemId:item.id},10));}
+let analysisNotifyTimer;
+let bulkMutationBusy=false;
+async function backgroundMutation(action,payload){
+ if(bulkMutationBusy||aiService?.busy())throw new Error('진행 중인 메타데이터·AI 작업이 끝난 뒤 다시 시도해 주세요.');
+ bulkMutationBusy=true;const paused=analysisQueue.paused,target=library;analysisQueue.pause(true);
+ try{while(analysisQueue.running.size)await new Promise(resolve=>setTimeout(resolve,25));const result=await backgroundPool.run(action,{root:target.root,...payload},5);target.refresh();if(result.historyDropped)target.clearMetadataHistory();else if(result.history){target._undo.push(Buffer.from(result.history,'base64'));target._redo=[];while(target._undo.length>10||target.getHistoryInfo().bytes>64*1024*1024)target._undo.shift();}delete result.history;delete result.historyDropped;return result;}
+ finally{bulkMutationBusy=false;analysisQueue.pause(paused);}
 }
+async function changeMetadataHistory(direction){const source=direction==='before'?library._undo:library._redo,target=direction==='before'?library._redo:library._undo,buffer=source.at(-1);if(buffer){const entry=JSON.parse(buffer.toString('utf8'));if(entry.items.length>1000&&Object.keys(entry).length===1){await backgroundMutation('applyHistory',{history:buffer.toString('base64'),direction});source.pop();target.push(buffer);return {changed:true,history:library.getHistoryInfo()};}}return direction==='before'?library.undoMetadata():library.redoMetadata();}
+function scheduleAnalysisChanged(){if(analysisNotifyTimer)return;analysisNotifyTimer=setTimeout(()=>{analysisNotifyTimer=null;notifyChanged('analysis');},300);}
 function notifyChanged(reason='api'){if(win&&!win.isDestroyed())win.webContents.send('nest:changed',{reason,revision:library.state.revision});}
 function sendCommand(command){if(win&&!win.isDestroyed())win.webContents.send('nest:command',{command});}
 function createMenu(){
@@ -171,17 +168,24 @@ function createMenu(){
  ]));
 }
 function registerIPC() {
-  const importAndAnalyze=paths=>analyzeImported(library.importFiles(paths));
+  const importAndAnalyze=async paths=>analyzeImported(await backgroundPool.run('import',{root:library.root,paths},5));
   function handle(name, fn) {
     ipcMain.handle(`nest:${name}`, async (event, ...args) => {
       if (!win || event.sender !== win.webContents || !event.senderFrame.url.startsWith('app-ui://nest/')) throw new Error('Unauthorized app frame');
+      if(bulkMutationBusy&&!['snapshot','query','queryPage','queryIds','getItems','catalog','info','analysisStatus','getHistoryInfo','listPlugins','aiStatus','apiInfo','listBackups','reveal','openExternal','copyAPIToken'].includes(name))throw new Error('대량 메타데이터 작업을 처리 중입니다. 완료 후 다시 시도해 주세요.');
       return fn(...args);
     });
   }
   handle('snapshot', () => library.snapshot());
   handle('query', filters => library.query(filters || {}));
-  handle('queryPage', (filters, page) => library.queryPage(filters || {}, page || {}));
-  handle('setFolderItemOrder', (id, ids) => library.setFolderItemOrder(id, ids));
+  handle('queryPage', (filters,page)=>backgroundPool.run('queryPage',{root:library.root,filters:filters||{},page:page||{}},20));
+  handle('catalog',()=>backgroundPool.run('catalog',{root:library.root},20));
+  handle('queryIds',(filters,range)=>backgroundPool.run('queryIds',{root:library.root,filters:filters||{},range:range||{}},20));
+  handle('getItems',ids=>library.getItems(ids));
+  handle('analysisStatus',()=>({...analysisQueue.status(),workers:backgroundPool.stats()}));
+  handle('pauseAnalysis',paused=>analysisQueue.pause(paused));
+  handle('updateSelection',async(ids,patch,options)=>{if(ids.length<=1000)return library.updateSelection(ids,patch,options);const result=await backgroundMutation('updateSelection',{ids,patch,options});return {changedCount:result.changedCount};});
+  handle('setFolderItemOrder', (id, ids) => ids.length<=1000?library.setFolderItemOrder(id,ids):backgroundMutation('setFolderItemOrder',{folderId:id,ids}));
   handle('createFolder', value => library.createFolder(value));
   handle('updateFolder', (id, patch) => library.updateFolder(id, patch));
   handle('deleteFolder', id => library.deleteFolder(id));
@@ -195,17 +199,17 @@ function registerIPC() {
   handle('updateSmartFolder', (id, patch) => library.updateSmartFolder(id, patch));
   handle('deleteSmartFolder', id => library.deleteSmartFolder(id));
   handle('updateItems', (ids, patch) => library.updateItems(ids, patch));
-  handle('trashItems', ids => library.trashItems(ids));
-  handle('restoreItems', ids => library.restoreItems(ids));
+  handle('trashItems', ids => ids.length<=1000?library.trashItems(ids):backgroundMutation('bulkTrash',{ids,trashed:true}));
+  handle('restoreItems', ids => ids.length<=1000?library.restoreItems(ids):backgroundMutation('bulkTrash',{ids,trashed:false}));
   handle('getHistoryInfo',()=>library.getHistoryInfo());
-  handle('undoMetadata',()=>library.undoMetadata());
-  handle('redoMetadata',()=>library.redoMetadata());
+  handle('undoMetadata',()=>changeMetadataHistory('before'));
+  handle('redoMetadata',()=>changeMetadataHistory('after'));
   handle('setAnnotations',(id,annotations)=>library.setAnnotations(id,annotations));
   handle('capture',async value=>analyzeImported(await captureService.capture(value)));
   handle('pasteClipboard',async()=>analyzeImported(await captureService.capture(await readClipboardCapture(clipboard,nativeImage))));
   handle('findSimilar',async options=>{
-    const settings=options||{};if(settings.analyze){const pending=library.snapshot().items.filter(item=>!item.trashedAt&&!item.perceptualHash&&(item.kind==='image'||item.ext==='psd')).slice(0,200);await analyzeImported({added:pending},library,{automaticAI:false});}
-    return similarImages(library.snapshot().items,settings);
+    const settings=options||{};if(settings.analyze){const pending=library.db.prepare("SELECT data FROM assets WHERE trashedAt IS NULL AND (kind='image' OR ext='psd') AND json_extract(data,'$.perceptualHash') IS NULL LIMIT 200").all().map(row=>JSON.parse(row.data));for(const item of pending){try{const metadata=await backgroundPool.run('inspect',{root:library.root,itemId:item.id},5);library.refresh();library.updateMediaMetadata(item.id,metadata);}catch{}}}
+    return backgroundPool.run('similar',{root:library.root,options:settings},5);
   });
   handle('findExactDuplicates',()=>library.groupDuplicates().map(group=>group.filter(item=>!item.trashedAt)).filter(group=>group.length>1));
   handle('apiInfo',()=>({...localAPI.info(),...(apiError?{error:apiError}:{})}));
@@ -227,17 +231,17 @@ function registerIPC() {
     if (library.setSettings) return library.setSettings(selected);
     return library.updateSettings(selected);
   });
-  handle('info', () => ({ root: library.root, version: app.getVersion(), testMode, searchIndex:library.getSearchIndexInfo(),thumbnails:thumbnailCache.stats() }));
+  handle('info', () => ({ root: library.root, version: app.getVersion(), testMode, searchIndex:library.getSearchIndexInfo(),thumbnails:thumbnailCache.stats(),storage:library.getStorageInfo(),background:backgroundPool.stats() }));
   handle('listBackups', () => backupManager.list());
   handle('createBackup', () => backupManager.create(library));
   handle('restoreBackup', id => {
-    if(aiService?.busy())throw new Error('진행 중인 AI 작업을 중지한 뒤 복구해 주세요.');
+    if(aiService?.busy()||analysisQueue.running.size||backgroundPool.stats().active)throw new Error('진행 중인 분석·가져오기 작업이 끝난 뒤 복구해 주세요.');
     const restored=backupManager.restore(id),relative=path.relative(dataRoot,restored.root).replace(/\\/g,'/');
     const settings=path.join(dataRoot,'library-location.json'),temporary=path.join(dataRoot,'library-location-'+crypto.randomUUID()+'.tmp');assertOrdinaryPath(settings);
     try{fs.writeFileSync(temporary,JSON.stringify({application:'nest-library-location',relative}),{flag:'wx'});fs.renameSync(temporary,settings);}catch(error){restored.close();throw error;}finally{if(fs.existsSync(temporary))fs.unlinkSync(temporary);}
-    library.close();library=restored;return {root:library.root,itemCount:library.snapshot().items.length,restored:true};
+    library.close();library=restored;return {root:library.root,itemCount:library.count(),restored:true};
   });
-  handle('inspectMedia', async id => { const {item,file}=mediaFile(id);const metadata=await inspectMedia(item,file,nativeImage);if(Object.keys(metadata).length)library.updateMediaMetadata(id,metadata);return metadata; });
+  handle('inspectMedia', async id => { const {item,file}=mediaFile(id);const metadata=await backgroundPool.run('inspect',{root:library.root,itemId:item.id},10);library.refresh();if(Object.keys(metadata).length)library.updateMediaMetadata(id,metadata);return metadata; });
   handle('recordMediaInfo', (id, values) => { mediaFile(id);const patch={};for(const key of ['width','height','duration','previewStatus'])if(Object.hasOwn(values||{},key))patch[key]=values[key];return library.updateMediaMetadata(id,patch); });
   handle('importFiles', async () => {
     const result = await dialog.showOpenDialog(win, { title: '자료 가져오기 — 원본 파일은 유지됩니다', defaultPath: path.join(projectRoot, 'samples'), properties: ['openFile', 'multiSelections'], filters: [{ name: '모든 파일', extensions: ['*'] }] });
@@ -246,7 +250,7 @@ function registerIPC() {
   handle('importFolder',async()=>{
     const selection=await dialog.showOpenDialog(win,{title:'폴더 가져오기 — 원본과 폴더 구조는 유지됩니다',defaultPath:path.join(projectRoot,'samples'),properties:['openDirectory']});
     if(selection.canceled)return {added:[],duplicates:[],skipped:[],folders:[]};
-    try{return await analyzeImported(importFolder(library,selection.filePaths[0]));}
+    try{return await analyzeImported(await backgroundPool.run('importFolder',{root:library.root,source:selection.filePaths[0]},5));}
     catch(error){if(!error.partialResult)throw error;const result=error.partialResult;result.skipped.push({path:selection.filePaths[0],reason:error.message});return analyzeImported(result);}
   });
   handle('importDropped', paths => {
@@ -280,11 +284,13 @@ app.whenReady().then(async () => {
   library = new Library(libraryRoot);
   backupManager=new BackupManager(dataRoot);
   thumbnailCache=new ThumbnailCache(path.join(dataRoot,'cache','thumbnails'));
+  backgroundPool=new WorkerPool({size:2});
   seedLibrary(library, projectRoot);
   library.clearMetadataHistory();
-  captureService=new CaptureService(dataRoot,()=>library,{screenshot:url=>captureWebPage(url,{BrowserWindow,session})});
+  captureService=new CaptureService(dataRoot,()=>library,{screenshot:url=>captureWebPage(url,{BrowserWindow,session}),importer:(target,paths,options)=>backgroundPool.run('import',{root:target.root,paths,options},5)});
   pluginManager=new PluginManager(projectRoot,()=>library);
-  aiService=new AIService(dataRoot,()=>library,{prepareImage:prepareAIImage,onChanged:notifyChanged});
+  aiService=new AIService(dataRoot,()=>library,{prepareImage:prepareAIImage,searcher:payload=>backgroundPool.run('vectorSearch',payload,20),onChanged:notifyChanged});
+  analysisQueue=new AnalysisQueue(()=>library,backgroundPool,{onChanged:scheduleAnalysisChanged,onAnalyzed:(item,target)=>aiService.imported({added:[item]},target)});
   localAPI=new LocalAPI(dataRoot,()=>library,captureService,async result=>{await analyzeImported(result);notifyChanged();});
   if(localAPI.enabled)try{await localAPI.start();}catch(error){apiError=String(error.message);}
   registerProtocols(); registerIPC();
@@ -297,6 +303,7 @@ app.whenReady().then(async () => {
     callback({ cancel: !localScheme && !builtInPdf && !builtInResources });
   });
   createWindow();createMenu();
+  analysisQueue.resumePending();
 }).catch(error => { fs.writeFileSync(path.join(dataRoot, 'startup-error.log'), error.stack || String(error)); app.quit(); });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => {aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});
+app.on('will-quit', () => {clearTimeout(analysisNotifyTimer);analysisQueue?.close();backgroundPool?.close().catch(()=>{});aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});

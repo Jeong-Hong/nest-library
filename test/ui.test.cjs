@@ -1,3 +1,4 @@
+const {waitFor}=require('./wait.cjs');
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,10 +24,10 @@ async function launch() {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.setDefaultTimeout(10000);
-  await page.waitForFunction(() => window.library && document.querySelectorAll('.item-card').length > 0);
+  await waitFor(page,() => window.library && document.querySelectorAll('.item-card').length > 0);
 }
-async function cards(n) { await page.waitForFunction(expected => document.querySelectorAll('.item-card').length === expected, n); }
-async function saved(id, field, value) { await page.waitForFunction(async expected => (await window.library.snapshot()).items.find(i => i.id === expected.id)?.[expected.field] === expected.value, { id, field, value }); }
+async function cards(n) { await waitFor(page,expected => document.querySelectorAll('.item-card').length === expected, n); }
+async function saved(id, field, value) { await waitFor(page,async expected => (await window.library.snapshot()).items.find(i => i.id === expected.id)?.[expected.field] === expected.value, { id, field, value }); }
 async function check(name, work) { await work(); results.push({ name, passed: true }); console.log('PASS ' + name); }
 async function screenshot(file) {
   const data = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage({ x: 0, y: 0, width: 1450, height: 930 }, { stayHidden: true, stayAwake: true })).toPNG().toString('base64'));
@@ -44,7 +45,7 @@ async function main() {
     assert.equal(state.requireType, 'undefined');
     assert.equal(state.snapshot.items.length, 12);
     assert.ok(state.snapshot.items.every(i => i.width > 0 && i.height > 0));
-    await page.waitForFunction(() => { const images = [...document.querySelectorAll('.thumbnail img')]; return images.length >= 6 && images.filter(i => i.complete && i.naturalWidth > 0).length >= 6; });
+    await waitFor(page,() => { const images = [...document.querySelectorAll('.thumbnail img')]; return images.length >= 6 && images.filter(i => i.complete && i.naturalWidth > 0).length >= 6; });
   });
   const firstId = await page.locator('.item-card').first().getAttribute('data-item-id');
   await check('explicit metadata save persists name, tags, notes and rating', async () => {
@@ -69,7 +70,7 @@ async function main() {
     await page.locator('#filter-kind').selectOption('image'); await cards(12);
     await page.locator('#filter-ext').fill('svg'); await cards(12);
     await page.locator('#filter-rating').selectOption('4');
-    await page.waitForFunction(() => document.querySelectorAll('.item-card').length === 4);
+    await waitFor(page,() => document.querySelectorAll('.item-card').length === 4);
     await page.locator('#reset-filters').click(); await cards(12);
     await page.locator('#filter-button').click();
   });
@@ -78,7 +79,7 @@ async function main() {
     await page.locator('#add-folder-button').click();
     await page.locator('#new-folder-name').fill('개인 검증 폴더');
     await page.locator('#dialog-submit').click();
-    await page.waitForFunction(() => !document.getElementById('form-dialog').open);
+    await waitFor(page,() => !document.getElementById('form-dialog').open);
     const state = await page.evaluate(() => library.snapshot());
     folderId = state.folders.find(f => f.name === '개인 검증 폴더').id;
     await cards(0);
@@ -86,7 +87,7 @@ async function main() {
     await page.locator('#card-' + firstId).click();
     await page.locator('#field-folders input[value="' + folderId + '"]').check();
     await page.locator('#inspector-save').click();
-    await page.waitForFunction(async value => (await library.snapshot()).items.find(i => i.id === value.id).folderIds.includes(value.folderId), { id: firstId, folderId });
+    await waitFor(page,async value => (await library.snapshot()).items.find(i => i.id === value.id).folderIds.includes(value.folderId), { id: firstId, folderId });
     await page.locator('[data-folder-id="' + folderId + '"]').click(); await cards(1);
   });
   await check('smart folder AND rules', async () => {
@@ -96,7 +97,7 @@ async function main() {
     await page.locator('#new-smart-kind').selectOption('image');
     await page.locator('#new-smart-rating').fill('4');
     await page.locator('#dialog-submit').click();
-    await page.waitForFunction(() => !document.getElementById('form-dialog').open);
+    await waitFor(page,() => !document.getElementById('form-dialog').open);
     await cards(1);
     assert.equal(await page.locator('.item-card').first().getAttribute('data-item-id'), firstId);
     await page.locator('#nav-all').click(); await cards(12);
@@ -104,9 +105,9 @@ async function main() {
   await check('image preview and keyboard controls', async () => {
     await page.locator('#card-' + firstId).click();
     await page.keyboard.press('Space');
-    await page.waitForFunction(() => document.getElementById('preview-dialog').open && document.querySelector('#preview-content img')?.naturalWidth > 0);
+    await waitFor(page,() => document.getElementById('preview-dialog').open && document.querySelector('#preview-content img')?.naturalWidth > 0);
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.getElementById('preview-dialog').open);
+    await waitFor(page,() => !document.getElementById('preview-dialog').open);
     await page.keyboard.press('Control+f');
     assert.equal(await page.locator('#search-input').evaluate(i => i === document.activeElement), true);
     await page.locator('#card-' + firstId).click();
@@ -128,13 +129,13 @@ async function main() {
     assert.equal(selected.length, 2);
     await page.locator('#field-tags').fill('일괄검증');
     await page.locator('#inspector-save').click();
-    await page.waitForFunction(async ids => (await library.snapshot()).items.filter(i => ids.includes(i.id)).every(i => i.tags.includes('일괄검증')), selected);
+    await waitFor(page,async ids => (await library.snapshot()).items.filter(i => ids.includes(i.id)).every(i => i.tags.includes('일괄검증')), selected);
   });
   await check('real file import and duplicate rejection preserve source', async () => {
     await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, fixture);
     await page.locator('#import-button').click(); await cards(13);
     await page.locator('#import-button').click();
-    await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(n => n.textContent.includes('중복 1개')));
+    await waitFor(page,() => [...document.querySelectorAll('.toast')].some(n => n.textContent.includes('중복 1개')));
     await cards(13);
     assert.equal(hash(fixture), original.hash);
     assert.equal(fs.statSync(fixture).mtimeMs, original.mtime);
@@ -143,12 +144,12 @@ async function main() {
     await page.locator('#layout-waterfall').click();
     await page.locator('#thumbnail-size').fill('210');
     await page.locator('#sort-select').selectOption('name:asc');
-    await page.waitForFunction(async () => { const settings = (await library.snapshot()).settings; return settings.layout === 'waterfall' && settings.thumbnailSize === 210 && settings.sort === 'name' && settings.order === 'asc'; });
+    await waitFor(page,async () => { const settings = (await library.snapshot()).settings; return settings.layout === 'waterfall' && settings.thumbnailSize === 210 && settings.sort === 'name' && settings.order === 'asc'; });
     const result = await page.evaluate(() => library.exportMetadata());
     assert.ok(result.path.startsWith(path.join(root, 'work', 'ui-tests', run, 'exports')));
     assert.equal(JSON.parse(fs.readFileSync(result.path)).items.length, 13);
     await page.locator('#card-' + firstId).click();
-    await page.waitForFunction(() => document.getElementById('field-name')?.value === '검증용 이미지');
+    await waitFor(page,() => document.getElementById('field-name')?.value === '검증용 이미지');
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await screenshot(path.join(out, 'nest-library.png'));
   });

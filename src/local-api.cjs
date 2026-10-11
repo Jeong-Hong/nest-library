@@ -19,9 +19,9 @@ class LocalAPI{
   const send=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
   try{
    const url=new URL(req.url,'http://127.0.0.1'),library=this.getLibrary();let result;
-   if(req.method==='GET'&&url.pathname==='/api/status')result={application:'Nest Library',version:1,itemCount:library.snapshot().items.length};
+   if(req.method==='GET'&&url.pathname==='/api/status')result={application:'Nest Library',version:1,itemCount:library.count()};
    else if(req.method==='GET'&&url.pathname==='/api/items')result=library.queryPage({search:url.searchParams.get('search')||''},{offset:Number(url.searchParams.get('offset')||0),limit:Number(url.searchParams.get('limit')||200)});
-   else if(req.method==='GET'&&url.pathname==='/api/folders')result=library.snapshot().folders;
+   else if(req.method==='GET'&&url.pathname==='/api/folders')result=library.catalog().folders;
    else if(req.method==='POST'){
     let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>30*1024*1024)throw new Error('Request body limit: 30 MiB');chunks.push(chunk);}const body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
     if(url.pathname==='/api/capture')result=await this.capture.capture(body);

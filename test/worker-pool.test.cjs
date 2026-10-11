@@ -1,0 +1,38 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),sharp=require('sharp');
+const crypto=require('node:crypto');
+const {Library}=require('../src/store.cjs'),{WorkerPool}=require('../src/worker-pool.cjs'),{AnalysisQueue}=require('../src/analysis-queue.cjs'),virtual=require('../ui/virtual-layout.js');
+async function fixture(t){const base=path.resolve(__dirname,'../work/test-fixtures');fs.mkdirSync(base,{recursive:true});const root=fs.mkdtempSync(path.join(base,'worker-')),pool=new WorkerPool({size:2}),lib=new Library(path.join(root,'library'));t.after(async()=>{await pool.close();lib.close();assert.ok(root.startsWith(base+path.sep));fs.rmSync(root,{recursive:true,force:true});});const source=path.join(root,'own.png');await sharp({create:{width:2048,height:1536,channels:4,background:'#ff0000'}}).png().toFile(source);return {root,pool,lib,source};}
+test('real raster decoding, thumbnails and import run off the main thread with bounded concurrency',async t=>{
+ const f=await fixture(t),before=fs.readFileSync(f.source);const imported=await f.pool.run('import',{root:f.lib.root,paths:[f.source]});f.lib.refresh();const item=imported.added[0];assert.ok(item);let ticks=0;const timer=setInterval(()=>ticks++,5);const results=await Promise.all(Array.from({length:12},(_,i)=>f.pool.run(i%2?'inspect':'thumbnail',{root:f.lib.root,itemId:item.id},i%2?0:10)));clearInterval(timer);
+ assert.ok(ticks>2);assert.equal(f.pool.stats().maxActive,2);assert.equal(results[1].width,2048);assert.equal(results[1].dominantColor,'#ff0000');const thumb=await sharp(Buffer.from(results[0])).metadata();assert.equal(thumb.width,640);assert.equal(thumb.height,480);assert.deepEqual(fs.readFileSync(f.source),before);assert.equal(f.lib.fullReads,0);
+});
+test('background failures free capacity and durable pending analysis resumes after pause',async t=>{
+ const f=await fixture(t),item=f.lib.importFiles([f.source]).added[0];await assert.rejects(f.pool.run('inspect',{root:f.lib.root,itemId:'missing'}),/Unknown/);const q=new AnalysisQueue(()=>f.lib,f.pool);q.pause(true);q.enqueue([item]);assert.equal(q.status().active,0);assert.equal(q.status().queued,1);q.pause(false);const deadline=Date.now()+10000;while(q.status().active||q.status().queued){assert.ok(Date.now()<deadline);await new Promise(r=>setTimeout(r,20));}assert.equal(q.status().completed,1);assert.equal(f.lib.getItem(item.id).previewStatus,'ready');q.close();
+});
+test('worker queries fetch a bounded page and preserve edits made in another connection',async t=>{
+ const f=await fixture(t),item=f.lib.importFiles([f.source]).added[0];await f.pool.run('queryPage',{root:f.lib.root,filters:{},page:{limit:1}});f.lib.updateItems([item.id],{name:'changed concurrently'});const result=await f.pool.run('queryPage',{root:f.lib.root,filters:{search:'changed'},page:{limit:1}});assert.equal(result.items[0].name,'changed concurrently');assert.equal(result.total,1);assert.equal(f.lib.fullReads,0);
+});
+test('a ready preview does not hide unfinished analysis after restart',async t=>{
+ const f=await fixture(t),item=f.lib.importFiles([f.source]).added[0];f.lib.updateMediaMetadata(item.id,{previewStatus:'ready'});assert.equal(f.lib.getItem(item.id).perceptualHash,undefined);const queue=new AnalysisQueue(()=>f.lib,f.pool);queue.resumePending();
+ const deadline=Date.now()+10000;while(queue.status().active||queue.status().queued){assert.ok(Date.now()<deadline);await new Promise(resolve=>setTimeout(resolve,20));}assert.equal(queue.status().completed,1);assert.equal(f.lib.getItem(item.id).analysisStatus,'ready');queue.resumePending();assert.equal(queue.status().total,1);queue.close();
+});
+test('virtual grid, masonry and list bound DOM candidates and preserve offscreen scroll coordinates',()=>{
+ const items=Array.from({length:10000},(_,i)=>({id:String(i),width:1024,height:i%2?768:1400}));for(const mode of ['grid','waterfall','list']){const layout=virtual.positions(items,{width:900,layout:mode}),first=virtual.visible(layout,0,700),last=virtual.visible(layout,layout.height-700,700);assert.ok(first.length<100);assert.ok(last.length<100);assert.ok(last.some(p=>p.id==='9999'));assert.ok(layout.height>100000);assert.equal(new Set(layout.positions.map(p=>p.id)).size,10000);}
+});
+test('large selection writes and undo stream atomically, preserve individual tags and roll back a late invalid ID',async t=>{
+ const f=await fixture(t),next=f.lib._draft([]),ids=[],time=new Date().toISOString();
+ for(let i=0;i<1005;i++){const id=crypto.randomUUID(),bytes=Buffer.from('owned bulk fixture '+i),fileName=id+'.txt';fs.writeFileSync(path.join(f.lib.files,fileName),bytes);ids.push(id);next.items.push({id,fileName,name:'Bulk '+i,originalName:'bulk-'+i+'.txt',ext:'txt',mime:'text/plain',kind:'text',size:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),addedAt:time,modifiedAt:time,rating:0,tags:[i%2?'odd':'even'],folderIds:[],notes:'',url:'',trashedAt:null,annotations:[]});}
+ f.lib._commit(next,{recordHistory:false,clearHistory:true});
+ const result=await f.pool.run('updateSelection',{root:f.lib.root,ids,patch:{rating:4},options:{tags:['bulk'],tagMode:'add',folders:null,folderMode:'add'}});assert.equal(result.changedCount,1005);assert.ok(result.history);f.lib.refresh();assert.deepEqual(f.lib.getItem(ids[0]).tags,['even','bulk']);assert.deepEqual(f.lib.getItem(ids.at(-1)).tags,['even','bulk']);
+ f.lib._undo.push(Buffer.from(result.history,'base64'));assert.equal(f.lib.undoMetadata().changed,true);assert.deepEqual(f.lib.getItem(ids[0]).tags,['even']);assert.equal(f.lib.getItem(ids.at(-1)).rating,0);f.lib.redoMetadata();assert.equal(f.lib.getItem(ids[0]).rating,4);
+ const revision=f.lib.meta.revision,writes=f.lib.rowsWritten,history=f.lib.getHistoryInfo();assert.throws(()=>f.lib.updateSelection([...ids,'unknown-last-id'],{rating:1}),/Unknown/);assert.equal(f.lib.meta.revision,revision);assert.equal(f.lib.rowsWritten,writes);assert.deepEqual(f.lib.getHistoryInfo(),history);assert.equal(f.lib.getItem(ids[0]).rating,4);assert.equal(f.lib.fullReads,0);
+});
+test('worker vector search uses primary signatures, excludes trash/stale rows and bounds results',async t=>{
+ const f=await fixture(t),{AIService}=require('../src/ai.cjs'),vectorBuffer=values=>Buffer.from(Float32Array.from(values).buffer),{itemSignature}=require('../src/asset-signature.cjs'),a=f.lib.importFiles([f.source]).added[0],more=[];
+ for(let i=0;i<3;i++){const file=path.join(f.root,'vector-'+i+'.txt');fs.writeFileSync(file,'own vector '+i);more.push(f.lib.importFiles([file]).added[0]);}
+ const service=new AIService(f.root,()=>f.lib),query=Array(768).fill(0),other=Array(768).fill(0);query[0]=1;other[1]=1;
+ try{const db=service._db(),put=db.prepare('INSERT INTO embeddings VALUES (?,?,?,?,?,?,?)');for(const [index,item]of [a,...more].entries())put.run(f.lib.meta.libraryId,item.id,'own-model',itemSignature(item),index===1?null:vectorBuffer(query),vectorBuffer(index===1?other:query),new Date().toISOString());f.lib.updateItems([more[1].id],{notes:'changed after indexing'});f.lib.trashItems([more[2].id]);
+  const payload={root:f.lib.root,dbFile:service.dbFile,libraryId:f.lib.meta.libraryId,modelKey:'own-model',vector:query,mode:'hybrid',limit:2},result=await f.pool.run('vectorSearch',payload);assert.equal(result.indexed,2);assert.equal(result.stale,1);assert.deepEqual(result.results.map(x=>x.item.id),[a.id,more[0].id]);assert.equal(result.results[0].score,1);assert.equal((await f.pool.run('vectorSearch',{...payload,mode:'image',limit:1})).results.length,1);assert.equal(f.lib.fullReads,0);
+ }finally{service.close();}
+});

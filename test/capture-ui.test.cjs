@@ -1,3 +1,4 @@
+const {waitFor}=require('./wait.cjs');
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {_electron}=require('playwright-core'),{encodePNG}=require('../src/media.cjs');
@@ -5,7 +6,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'work/verification'),
 let app,page,server;const errors=[],results=[];async function check(name,fn){await fn();results.push({name,passed:true});console.log('PASS '+name);}
 async function main(){
  server=http.createServer((_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Own capture fixture</title><body style="margin:0;background:#2455b8;height:1500px;color:white"><h1>Own web capture fixture</h1></body>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
- app=await _electron.launch({executablePath:path.join(root,'node_modules/electron/dist/electron.exe'),args:[root],env});page=await app.firstWindow();page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));await page.waitForFunction(()=>document.querySelectorAll('.item-card').length===12);
+ app=await _electron.launch({executablePath:path.join(root,'node_modules/electron/dist/electron.exe'),args:[root],env});page=await app.firstWindow();page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));await waitFor(page,()=>document.querySelectorAll('.item-card').length===12);
  await check('web bookmark and separate sandbox page screenshot preserve their source URLs',async()=>{
   const a=await page.evaluate(url=>library.capture({mode:'bookmark',url,title:'Own bookmark'}),url);assert.equal(a.added.length,1);
   const b=await page.evaluate(url=>library.capture({mode:'screenshot',url}),url);assert.equal(b.added.length,1);const item=(await page.evaluate(()=>library.snapshot())).items.find(x=>x.id===b.added[0].id);assert.equal(item.ext,'png');assert.equal(item.width,1280);assert.ok(item.height>=1500);assert.equal(item.url,url+'/');
@@ -13,27 +14,29 @@ async function main(){
  const pixels=Buffer.alloc(64*48*4);for(let y=0;y<48;y++)for(let x=0;x<64;x++){const i=(y*64+x)*4;pixels[i]=x*3;pixels[i+1]=y*4;pixels[i+2]=80;pixels[i+3]=255;}const png=encodePNG({width:64,height:48,data:pixels});
  await check('current Electron ClipboardItems import a browser PNG and URL without inventing removed APIs',async()=>{
   assert.deepEqual(await app.evaluate(({clipboard})=>({readImage:typeof clipboard.readImage,read:typeof clipboard.read})),{readImage:'undefined',read:'function'});
-  await app.evaluate(({clipboard,ClipboardItem},bytes)=>{clipboard.read=async()=>[new ClipboardItem({'image/png':new Blob([Buffer.from(bytes)],{type:'image/png'}),'text/plain':'https://example.com/accompanying-image-url'})];clipboard.readText=async()=>'';},Array.from(png));await page.locator('#paste-button').click();await page.waitForFunction(()=>document.querySelector('#status-count').textContent.includes('15'));
-  await app.evaluate(({clipboard,ClipboardItem})=>{clipboard.read=async()=>[new ClipboardItem({'text/plain':'https://example.com/own-clipboard-bookmark'})];});await page.locator('#paste-button').click();await page.waitForFunction(()=>document.querySelector('#status-count').textContent.includes('16'));
+  await app.evaluate(({clipboard,ClipboardItem},bytes)=>{clipboard.read=async()=>[new ClipboardItem({'image/png':new Blob([Buffer.from(bytes)],{type:'image/png'}),'text/plain':'https://example.com/accompanying-image-url'})];clipboard.readText=async()=>'';},Array.from(png));await page.locator('#paste-button').click();await waitFor(page,()=>document.querySelector('#status-count').textContent.includes('15'));
+  await app.evaluate(({clipboard,ClipboardItem})=>{clipboard.read=async()=>[new ClipboardItem({'text/plain':'https://example.com/own-clipboard-bookmark'})];});await page.locator('#paste-button').click();await waitFor(page,()=>document.querySelector('#status-count').textContent.includes('16'));
   const items=(await page.evaluate(()=>library.snapshot())).items;assert.ok(items.some(item=>item.name==='클립보드 이미지'&&item.ext==='png'));assert.ok(items.some(item=>item.url==='https://example.com/own-clipboard-bookmark'));
  });
  await check('Ctrl+V on the library imports text while editable fields keep native paste',async()=>{
   await app.evaluate(({clipboard,ClipboardItem,BrowserWindow})=>{clipboard.read=async()=>[new ClipboardItem({'text/plain':'한국어 웹 복사 메모'})];globalThis.textPasteCount=0;BrowserWindow.getAllWindows()[0].webContents.paste=()=>{globalThis.textPasteCount++;};});
-  await page.evaluate(()=>document.activeElement.blur());await page.keyboard.press('Control+v');await page.waitForFunction(()=>document.querySelector('#status-count').textContent.includes('17'));
+  await page.evaluate(()=>document.activeElement.blur());await page.keyboard.press('Control+v');await waitFor(page,()=>document.querySelector('#status-count').textContent.includes('17'));
   const item=(await page.evaluate(()=>library.snapshot())).items.find(item=>item.name==='한국어 웹 복사 메모');assert.ok(item);const info=await page.evaluate(()=>library.info());assert.equal(fs.readFileSync(path.join(info.root,'files',item.fileName),'utf8'),'한국어 웹 복사 메모');
   await page.locator('#search-input').focus();await app.evaluate(async({Menu})=>{const edit=Menu.getApplicationMenu().items.find(item=>item.label==='편집');const paste=edit.submenu.items.find(item=>item.label==='붙여넣기');if(paste.accelerator!=='CmdOrCtrl+V')throw new Error('Wrong native paste shortcut');paste.click();});const deadline=Date.now()+3000;while(!await app.evaluate(()=>globalThis.textPasteCount)&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));assert.equal(await app.evaluate(()=>globalThis.textPasteCount),1);assert.equal((await page.evaluate(()=>library.snapshot())).items.length,17);
   await app.evaluate(({clipboard})=>{globalThis.tokenCopied=false;clipboard.writeText=async()=>{await new Promise(resolve=>setTimeout(resolve,50));globalThis.tokenCopied=true;};});await page.evaluate(()=>library.copyAPIToken());assert.equal(await app.evaluate(()=>globalThis.tokenCopied),true);
  });
  await check('similarity detects independently encoded image variants and preserves files during soft trash',async()=>{
   pixels[0]=2;const png2=encodePNG({width:64,height:48,data:pixels});const imported=await page.evaluate(imageData=>library.capture({mode:'image',imageData,title:'Own variant'}),png2.toString('base64'));const id=imported.added[0].id;
-  const visual=await page.evaluate(()=>library.findSimilar({maxDistance:6}));assert.ok(visual.groups.some(g=>g.items.some(x=>x.id===id)&&g.items.length>=2));assert.ok(visual.unprocessed>=12);
+  await waitFor(page,async id=>!!(await library.getItems([id]))[0]?.perceptualHash,id);
+  const visual=await page.evaluate(()=>library.findSimilar({maxDistance:6}));assert.ok(visual.groups.some(g=>g.items.some(x=>x.id===id)&&g.items.length>=2));assert.ok(visual.analyzed>=2);
+  const pending=(await page.evaluate(()=>library.snapshot())).items.filter(x=>x.kind==='image'&&!x.trashedAt&&!x.perceptualHash).length;assert.equal(visual.unprocessed,pending);
   const item=(await page.evaluate(()=>library.snapshot())).items.find(x=>x.id===id),info=await page.evaluate(()=>library.info());const file=path.join(info.root,'files',item.fileName);assert.ok(fs.existsSync(file));await page.evaluate(id=>library.trashItems([id]),id);assert.ok(fs.existsSync(file));assert.ok(!(await page.evaluate(()=>library.findSimilar({}))).groups.some(g=>g.items.some(x=>x.id===id)));
  });
  await check('loopback API UI starts, refreshes imported data in the app, and stops',async()=>{
-  await page.locator('#integration-button').click();await page.locator('#start-api-button').click();await page.waitForFunction(()=>document.getElementById('stop-api-button')&&!document.getElementById('stop-api-button').disabled);
+  await page.locator('#integration-button').click();await page.locator('#start-api-button').click();await waitFor(page,()=>document.getElementById('stop-api-button')&&!document.getElementById('stop-api-button').disabled);
   const info=await page.evaluate(()=>library.apiInfo());assert.equal(info.running,true);const response=await fetch(info.url+'/api/capture',{method:'POST',headers:{Authorization:'Bearer '+info.token,'Content-Type':'application/json'},body:JSON.stringify({mode:'text',text:'Own live API capture '+Date.now()})});assert.equal(response.status,200);
-  await page.locator('#stop-api-button').click();await page.waitForFunction(()=>!document.getElementById('start-api-button').disabled);assert.equal((await page.evaluate(()=>library.apiInfo())).running,false);
-  await page.locator('#dialog-cancel').click();await page.locator('#search-input').fill('Own live API capture');await page.waitForFunction(()=>document.querySelectorAll('.item-card').length===1);
+  await page.locator('#stop-api-button').click();await waitFor(page,()=>!document.getElementById('start-api-button').disabled);assert.equal((await page.evaluate(()=>library.apiInfo())).running,false);
+  await page.locator('#dialog-cancel').click();await page.locator('#search-input').fill('Own live API capture');await waitFor(page,()=>document.querySelectorAll('.item-card').length===1);
  });assert.deepEqual(errors,[]);
 }
 main().then(()=>fs.writeFileSync(path.join(out,'capture-ui-results.json'),JSON.stringify({passed:true,results,errors},null,2))).catch(e=>{console.error(e);fs.writeFileSync(path.join(out,'capture-ui-results.json'),JSON.stringify({passed:false,results,errors,failure:e.stack},null,2));process.exitCode=1;}).finally(async()=>{if(app)await app.close();if(server)await new Promise(r=>server.close(r));});

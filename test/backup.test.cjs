@@ -4,7 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { Library } = require('../src/store.cjs');
+const { Library: SQLiteLibrary } = require('../src/store.cjs');
+const opened = new Set();
+class Library extends SQLiteLibrary { constructor(...args) { super(...args); opened.add(this); } }
+const closeOwned = root => { for (const lib of opened) if (lib.root === root || lib.root.startsWith(root + path.sep)) { lib.close(); opened.delete(lib); } };
 const { BackupManager } = require('../src/backup.cjs');
 
 function fixture(t) {
@@ -13,6 +16,7 @@ function fixture(t) {
   fs.mkdirSync(base, { recursive: true });
   const root = fs.mkdtempSync(path.join(base, 'backup-'));
   t.after(() => {
+    closeOwned(root);
     const absolute = path.resolve(root);
     assert.ok(absolute.startsWith(`${path.resolve(base)}${path.sep}backup-`));
     assert.equal(fs.realpathSync(absolute), absolute);
@@ -22,6 +26,7 @@ function fixture(t) {
   const sources = path.join(root, 'sources'); fs.mkdirSync(sources);
   const library = new Library(path.join(dataRoot, 'library'));
   const manager = new BackupManager(dataRoot);
+  const restore = manager.restore.bind(manager); manager.restore = id => { const lib = restore(id); opened.add(lib); return lib; };
   return { root, dataRoot, sources, library, manager, add(name, bytes = name) {
     const source = path.join(sources, name); fs.writeFileSync(source, bytes);
     const imported = library.importFiles([source]); assert.equal(imported.added.length, 1, JSON.stringify(imported));
@@ -65,7 +70,7 @@ test('full backup/restore preserves trash, every owned file, metadata, and the o
     assert.equal(record.size, bytes.length); assert.equal(record.sha256, digest(bytes));
   }
   const before = backupState(f, created.id), restored = f.manager.restore(created.id);
-  assert.ok(restored instanceof Library);
+  assert.ok(restored instanceof SQLiteLibrary);
   assert.equal(path.dirname(restored.root), f.manager.restoredLibraries); assert.notEqual(restored.root, f.library.root);
   assert.deepEqual(restored.snapshot(), originalSnapshot); assert.equal(restored.state.libraryId, f.library.state.libraryId);
   assert.equal(restored.state.root, path.resolve(restored.root).replace(/\\/g, '/').toLowerCase());

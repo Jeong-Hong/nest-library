@@ -156,15 +156,12 @@ test('the destination library cannot be selected or traversed as a source subtre
 
 test('a later manifest failure reports actual completed files and folders instead of claiming whole-operation rollback', t => {
   const f = fixture(t), rootFile = f.file('root.txt', 'completed root bytes'), childFile = f.file('Nested/child.txt', 'failed batch bytes');
-  const rename = fs.renameSync;
+  const commit = f.library._commit;
   let commits = 0, failure;
-  fs.renameSync = (from, to) => {
-    if (to === f.library.manifest && ++commits === 4) throw new Error('fixture manifest failure');
-    return rename(from, to);
-  };
+  f.library._commit = function(...args) { if (++commits === 4) throw new Error('fixture manifest failure'); return commit.apply(this, args); };
   try { importFolder(f.library, f.sources); }
   catch (error) { failure = error; }
-  finally { fs.renameSync = rename; }
+  finally { f.library._commit = commit; }
   assert.ok(failure);
   assert.equal(failure.code, 'FOLDER_IMPORT_PARTIAL'); assert.equal(failure.phase, 'write');
   assert.match(failure.message, /1 added files and 2 created folders/);

@@ -246,10 +246,10 @@ class BackupManager {
   create(library) {
     this._assertStorage();
     if (!(library instanceof Library) || !this._ownedLibraryRoot(library.root)) throw new Error('Backups require an owned Library inside this app data root.');
-    library.snapshot();
+    const state = library.exportState();
     ordinary(library.root, 'directory'); ordinary(library.manifest, 'file');
-    if (path.resolve(library.manifest) !== path.join(library.root, 'library.json') || path.resolve(library.files) !== path.join(library.root, 'files')) throw new Error('Library storage identity mismatch.');
-    const state = readJSON(library.manifest), expected = this._validateLibrary(state, library.root, library.files);
+    if (path.resolve(library.manifest) !== path.join(library.root, 'library.sqlite') || path.resolve(library.files) !== path.join(library.root, 'files')) throw new Error('Library storage identity mismatch.');
+    const expected = this._validateLibrary(state, library.root, library.files);
     const names = this._assets(library.files);
     for (const name of expected.keys()) if (!names.includes(name)) throw new Error('The library has a missing owned asset.');
     const sourceRootIdentity = identity(ordinary(library.root, 'directory'));
@@ -259,10 +259,10 @@ class BackupManager {
     try {
       fs.mkdirSync(stage); stageIdentity = identity(ordinary(stage, 'directory'));
       fs.mkdirSync(path.join(stage, 'files'));
-      const manifestHash = fileDigest(library.manifest);
-      const files = [{ path: 'library.json', ...copyChecked(library.manifest, path.join(stage, 'library.json'), manifestHash) }];
+      writeNew(path.join(stage, 'library.json'), state);
+      const files = [{ path: 'library.json', ...fileDigest(path.join(stage, 'library.json')) }];
       for (const name of names) files.push({ path: `files/${name}`, ...copyChecked(path.join(library.files, name), path.join(stage, 'files', name), expected.get(name)) });
-      if (identity(ordinary(library.root, 'directory')) !== sourceRootIdentity || identity(ordinary(library.files, 'directory')) !== filesIdentity || JSON.stringify(this._assets(library.files)) !== JSON.stringify(names) || fileDigest(library.manifest).sha256 !== manifestHash.sha256) throw new Error('The library changed while creating its backup.');
+      if (identity(ordinary(library.root, 'directory')) !== sourceRootIdentity || identity(ordinary(library.files, 'directory')) !== filesIdentity || JSON.stringify(this._assets(library.files)) !== JSON.stringify(names) || library.refresh().revision !== state.revision) throw new Error('The library changed while creating its backup.');
       const metadata = { application: FORMAT, version: VERSION, id, ownerId: this.owner.ownerId, backupRoot: normalized(finalRoot), createdAt: new Date().toISOString(), sourceRoot: normalized(library.root), libraryId: state.libraryId, itemCount: state.items.length, fileCount: names.length, totalBytes: files.reduce((sum, record) => sum + record.size, 0), files };
       writeNew(path.join(stage, 'backup.json'), metadata);
       this._inspect(stage, id, finalRoot); this._assertStorage();
@@ -299,9 +299,9 @@ class BackupManager {
       }
       const restoredState = clone(state); restoredState.root = normalized(stage);
       writeNew(path.join(stage, 'library.json'), restoredState);
-      const checked = new Library(stage);
-      for (const item of checked.state.items) {
-        const actual = fileDigest(checked.resolveItemFile(item.id));
+      this._validateLibrary(restoredState, stage, path.join(stage, 'files'));
+      for (const item of restoredState.items) {
+        const actual = fileDigest(path.join(stage, 'files', item.fileName));
         if (actual.size !== item.size || actual.sha256 !== item.sha256) throw new Error('Restored asset verification failed.');
       }
       // Recheck the immutable source before publishing the independently restored library.

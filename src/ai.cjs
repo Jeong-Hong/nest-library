@@ -56,8 +56,7 @@ function dot(query, bytes) {
   let score = 0; for (let i = 0; i < DIMENSION; i++) score += query[i] * view.getFloat32(i * 4, true);
   return Math.max(-1, Math.min(1, score));
 }
-function itemText(item) { return `title: ${item.name} | text: ${[item.name, item.tags.join(', '), item.notes, item.url].join('\n')}`.slice(0, 12000); }
-function itemSignature(item) { return digest(JSON.stringify([item.sha256, itemText(item)])); }
+const { itemText, itemSignature } = require('./asset-signature.cjs');
 function parseTags(content, { maxTags = 8, tagMode = 'suggest' } = {}, known = []) {
   const value = JSON.parse(content);
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => key !== 'tags') || !Array.isArray(value.tags) || value.tags.length > 20) throw new Error('Model must return a tags array');
@@ -125,8 +124,8 @@ class EmbeddingWorker {
 }
 
 class AIService {
-  constructor(dataRoot, getLibrary, { prepareImage, onChanged = () => {}, fetcher = fetch, workerFactory = (config, root) => new EmbeddingWorker(config, root) } = {}) {
-    this.root = path.join(dataRoot, 'ai'); this.getLibrary = getLibrary; this.prepareImage = prepareImage; this.onChanged = onChanged; this.fetcher = fetcher; this.workerFactory = workerFactory;
+  constructor(dataRoot, getLibrary, { prepareImage, searcher, onChanged = () => {}, fetcher = fetch, workerFactory = (config, root) => new EmbeddingWorker(config, root) } = {}) {
+    this.root = path.join(dataRoot, 'ai'); this.getLibrary = getLibrary; this.prepareImage = prepareImage; this.searcher = searcher; this.onChanged = onChanged; this.fetcher = fetcher; this.workerFactory = workerFactory;
     assertSafePath(this.root); assertSafePath(path.join(this.root, 'inputs')); fs.mkdirSync(path.join(this.root, 'inputs'), { recursive: true });
     this.configFile = path.join(this.root, 'config.json'); assertSafePath(this.configFile);
     this.config = fs.existsSync(this.configFile) ? validateConfig(JSON.parse(fs.readFileSync(this.configFile, 'utf8'))) : { ...DEFAULTS };
@@ -158,12 +157,11 @@ class AIService {
   status() {
     let indexed = 0, stale = 0, imageIndexed = 0;
     if (fs.existsSync(this.dbFile)) {
-      const library = this.getLibrary(); const rows = this._db().prepare('SELECT item,signature,image IS NOT NULL AS hasImage FROM embeddings WHERE library=? AND model=?').all(library.state.libraryId, this.modelKey());
-      const active = new Map(library.state.items.filter(item => !item.trashedAt).map(item => [item.id, item]));
-      for (const row of rows) { const item = active.get(row.item); if (!item) continue; if (itemSignature(item) !== row.signature) stale++; else { indexed++; if (row.hasImage) imageIndexed++; } }
+      const library=this.getLibrary(),db=this._attached(library),counts=db.prepare('SELECT coalesce(sum(e.signature=a.aiSignature),0) AS indexed,coalesce(sum(e.signature<>a.aiSignature),0) AS stale,coalesce(sum(e.signature=a.aiSignature AND e.image IS NOT NULL),0) AS imageIndexed FROM embeddings e JOIN assets_store.assets a ON a.id=e.item WHERE e.library=? AND e.model=? AND a.trashedAt IS NULL').get(library.state.libraryId,this.modelKey());({indexed,stale,imageIndexed}=counts);
     }
     return { config: this.settings(), indexed, imageIndexed, stale, busy: !!this.busy(), worker: this.worker?.info || null, job: this.job ? copy(this.job) : null };
   }
+  _attached(target){const db=this._db();if(this.attachedRoot!==target.root){if(this.attachedRoot)db.exec('DETACH DATABASE assets_store');db.prepare('ATTACH DATABASE ? AS assets_store').run(target.manifest);this.attachedRoot=target.root;}return db;}
   async checkConnection() {
     const body = await requestJSON(this.config.ollamaURL + '/api/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: this.config.visionModel }), signal: AbortSignal.timeout(10000) }, this.fetcher);
     if (!body.capabilities?.includes('vision')) throw new Error('Selected Ollama model does not support image input');
@@ -181,7 +179,7 @@ class AIService {
   }
   async tagItem(target, id) {
     const item = this._assertActive(target, id), image = await this.prepareImage(item, target.resolveItemFile(id));
-    const known = [...new Set(target.state.items.flatMap(record => record.tags))].slice(0, 500);
+    const known = target.catalog().tags.slice(0, 500).map(record => record.name);
     if (this.config.tagMode === 'existing' && !known.length) throw new Error('No existing tags are available');
     const schema = { type: 'object', properties: { tags: { type: 'array', maxItems: this.config.maxTags, items: { type: 'string' } } }, required: ['tags'], additionalProperties: false };
     const body = await requestJSON(this.config.ollamaURL + '/api/chat', {
@@ -220,7 +218,7 @@ class AIService {
     if (this.busy()) throw new Error('Another AI operation is running');
     if (!['index', 'tags', 'tags-index'].includes(action)) throw new Error('Unknown AI action');
     const target = this.getLibrary();
-    if (ids === undefined || ids === null) ids = target.state.items.filter(item => !item.trashedAt).map(item => item.id);
+    if (ids === undefined || ids === null) ids = target.queryIds({trash:false});
     if (!Array.isArray(ids) || !ids.length || ids.length > 100000 || ids.some(id => typeof id !== 'string')) throw new Error('Select 1 to 100000 items');
     ids = [...new Set(ids)]; ids.forEach(id => target.getItem(id));
     this.controller = new AbortController();
@@ -272,12 +270,12 @@ class AIService {
         vector = await this._worker().encode('image', imageFile); mode = 'image';
       } else vector = await this._worker().encode('query', boundedString(query, 'AI search query', 2000));
       if (this.controller.signal.aborted || this.getLibrary() !== target) throw new Error('Search cancelled or library changed');
-      const active = new Map(target.state.items.filter(item => !item.trashedAt).map(item => [item.id, item]));
-      const rows = this._db().prepare('SELECT item,signature,image,document FROM embeddings WHERE library=? AND model=?').iterate(target.state.libraryId, this.modelKey());
+      if(this.searcher){const found=await this.searcher({root:target.root,vector,mode,limit,itemId,dbFile:this.dbFile,libraryId:target.state.libraryId,modelKey:this.modelKey()});if(this.controller.signal.aborted||this.getLibrary()!==target)throw new Error('Search cancelled or library changed');return found;}
+      const rows=this._attached(target).prepare('SELECT e.item,e.signature,e.image,e.document,a.data,a.aiSignature FROM embeddings e JOIN assets_store.assets a ON a.id=e.item WHERE e.library=? AND e.model=? AND a.trashedAt IS NULL').iterate(target.state.libraryId,this.modelKey());
       const results = []; let indexed = 0, stale = 0;
       for (const row of rows) {
-        const item = active.get(row.item); if (!item || item.id === itemId) continue;
-        if (itemSignature(item) !== row.signature) { stale++; continue; }
+        const item = JSON.parse(row.data); if (item.id === itemId) continue;
+        if (row.aiSignature !== row.signature) { stale++; continue; }
         indexed++;
         const imageScore = mode !== 'text' ? dot(vector, row.image) : null, textScore = mode !== 'image' ? dot(vector, row.document) : null;
         if (imageScore === null && textScore === null) continue;

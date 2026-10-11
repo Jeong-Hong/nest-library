@@ -172,7 +172,7 @@ class PluginManager {
     // One store transaction preserves different current tags on every item,
     // rejects all invalid selections/tag limits before any metadata is written,
     // and participates in the same single-step undo history as other edits.
-    const next = clone(library.state), selected = library._items(ids, next), updatedItemIds = [];
+    const next = library._draft(ids), selected = library._items(ids, next), updatedItemIds = [];
     const now = new Date().toISOString();
     for (const item of selected) {
       const union = [...item.tags], seen = new Set(union.map(tag => tag.toLowerCase()));

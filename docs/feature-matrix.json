@@ -1016,11 +1016,11 @@
         }
       ],
       "runtime_verified": false,
-      "replica_version": "0.1.0",
-      "replica_notes": "JSON 저장소·전체 DOM. 대용량 부하/SQLite/가상 목록 후속 작업",
-      "replica_validation": null,
-      "implementation_notes": "자체 1만 개 경량 파일·검색·실제 UI 200카드/페이지 검증. 전체 결과 메모리 보유, 10만 고해상도 라이브러리 미검증",
-      "new_app_validation": "docs/VALIDATION.md"
+      "replica_version": "0.4.0",
+      "replica_notes": "SQLite authoritative metadata, bounded SQL pages/DOM/cache and worker analysis; 100k generated JPEG files tested",
+      "replica_validation": "SQL + worker + actual-image scale + Electron UI + packaged",
+      "implementation_notes": "SQLite·200개 SQL 페이지·격자/워터폴/목록 가상화·백그라운드 분석·10만 선택 편집/undo. 24개 픽셀 장면 반복 JPEG 10만 파일 검증; 다양한 실사진·20 MP 초과·ANN은 별도 범위",
+      "new_app_validation": "docs/PERFORMANCE-0.4.0.md"
     },
     {
       "id": "backup-restore",

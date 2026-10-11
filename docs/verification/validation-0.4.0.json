@@ -1,0 +1,153 @@
+{
+  "version": "0.4.0",
+  "verifiedAt": "2026-10-11T15:57:39.350Z",
+  "passed": true,
+  "unitTests": 134,
+  "performanceTests": 1,
+  "suites": [
+    {
+      "name": "unit",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 134,
+      "skipped": 1,
+      "elapsedMs": 4534
+    },
+    {
+      "name": "performance",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 1,
+      "skipped": 0,
+      "elapsedMs": 4300,
+      "cases": 1
+    },
+    {
+      "name": "ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 67276,
+      "cases": 11
+    },
+    {
+      "name": "media",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 18763,
+      "cases": 3
+    },
+    {
+      "name": "extended-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 65042,
+      "cases": 4
+    },
+    {
+      "name": "search-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 26858,
+      "cases": 2
+    },
+    {
+      "name": "special-media",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 30768,
+      "cases": 7
+    },
+    {
+      "name": "library-tools",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 16199,
+      "cases": 3
+    },
+    {
+      "name": "large-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 2985,
+      "cases": 1
+    },
+    {
+      "name": "capture-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 13001,
+      "cases": 5
+    },
+    {
+      "name": "editing-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 71175,
+      "cases": 6
+    },
+    {
+      "name": "ai-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 33746,
+      "cases": 7
+    }
+  ],
+  "fullSuiteVerifiedAt": "2026-10-11T15:49:53.403Z",
+  "packaged": {
+    "passed": true,
+    "version": "0.4.0",
+    "model": "gemma4:e4b",
+    "embeddingModel": "google/embeddinggemma-2",
+    "testMode": true,
+    "aiButton": true,
+    "settingsSaveFeedback": true,
+    "currentClipboardImage": true,
+    "nativeClipboardRead": true,
+    "sqliteStorage": true,
+    "backgroundImageAnalysis": true,
+    "workerThumbnails": true
+  },
+  "freshPackagedView": {
+    "passed": true,
+    "version": "0.4.0",
+    "packaged": true,
+    "results": [
+      "all 100k bulk edits were undone, with no full metadata load at startup",
+      "100k selection and focused Escape clear the actual renderer selection",
+      "fresh 100k view has bounded cards, complete thumbnails and idle workers"
+    ],
+    "memory": {
+      "rssMiB": 205.66,
+      "heapMiB": 13.37
+    },
+    "view": {
+      "total": 100000,
+      "offset": 0,
+      "loaded": 200,
+      "cached": 1000,
+      "domCards": 20,
+      "selected": 0
+    }
+  }
+}

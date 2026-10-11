@@ -5,18 +5,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { Library, assertSafePath } = require('../src/store.cjs');
+const { Library: JSONLibrary } = require('../src/legacy-store.cjs');
 const { SearchIndex } = require('../src/search-index.cjs');
 
-function fixture(t) {
+function fixture(t, legacy = false) {
+  const Store = legacy ? JSONLibrary : Library;
   // Workspace-local temporary fixtures also work inside Windows AppContainer.
   const temporaryBase = path.resolve(__dirname, '../work/test-fixtures');
   fs.mkdirSync(temporaryBase, { recursive: true });
   const temporary = fs.mkdtempSync(path.join(temporaryBase, 'eagle-replica-store-'));
   const sources = path.join(temporary, 'sources'); fs.mkdirSync(sources);
   const libraryRoot = path.join(temporary, 'owned-library');
-  const library = new Library(libraryRoot);
+  const library = new Store(libraryRoot);
   const opened = [];
-  const context = { temporary, sources, libraryRoot, library, openLibrary() { const result = new Library(libraryRoot); opened.push(result); return result; }, file(name, bytes = name) {
+  const context = { temporary, sources, libraryRoot, library, openLibrary() { const result = new Store(libraryRoot); opened.push(result); return result; }, file(name, bytes = name) {
     const result = path.join(sources, name); fs.writeFileSync(result, bytes); return result;
   } };
   t.after(() => {
@@ -60,19 +62,19 @@ test('import copies source bytes, records only owned metadata, and deduplicates 
 });
 
 test('manifest persists across restart, uses immutable snapshots, and refuses different identities', t => {
-  const f = fixture(t);
+  const f = fixture(t, true);
   const item = f.library.importFiles([f.file('saved.txt')]).added[0];
   f.library.updateItems([item.id], { name: 'Saved reference', notes: 'use in autumn', url: 'https://example.org/reference', rating: 4 });
   const snapshot = f.library.snapshot();
   snapshot.items[0].name = 'External mutation'; snapshot.settings.theme = 'light';
-  const restarted = new Library(f.libraryRoot);
+  const restarted = f.openLibrary();
   assert.equal(restarted.snapshot().items[0].name, 'Saved reference');
   assert.equal(restarted.snapshot().settings.theme, 'dark');
   const manifest = JSON.parse(fs.readFileSync(f.library.manifest, 'utf8'));
   manifest.application = 'another-application';
   fs.writeFileSync(f.library.manifest, JSON.stringify(manifest));
   const before = fs.readFileSync(f.library.manifest);
-  assert.throws(() => new Library(f.libraryRoot), /identity/);
+  assert.throws(() => f.openLibrary(), /identity/);
   assert.deepEqual(fs.readFileSync(f.library.manifest), before);
   assert.equal(fs.readdirSync(f.library.files).length, 1);
 });
@@ -192,7 +194,7 @@ test('trash is reversible and preserves every owned byte, including duplicate ha
 });
 
 test('failed manifest replacement rolls back copied files and leaves prior state intact', t => {
-  const f = fixture(t);
+  const f = fixture(t, true);
   f.library.importFiles([f.file('Existing.txt')]);
   const beforeManifest = fs.readFileSync(f.library.manifest);
   const beforeFiles = fs.readdirSync(f.library.files);
@@ -225,7 +227,7 @@ test('bounded PNG header extraction and settings validation persist', t => {
   const item = f.library.importFiles([f.file('Header.png', png)]).added[0];
   assert.equal(item.width, 640); assert.equal(item.height, 480); assert.equal(item.kind, 'image');
   f.library.setSettings({ thumbnailSize: 240, theme: 'light', sortBy: 'size', sortDirection: 'asc' });
-  assert.equal(new Library(f.libraryRoot).snapshot().settings.thumbnailSize, 240);
+  assert.equal(f.openLibrary().snapshot().settings.thumbnailSize, 240);
   assert.throws(() => f.library.updateSettings({ thumbnailSize: 10000 }), /Invalid/);
   assert.throws(() => f.library.updateSettings({ externalPath: 'C:\\Program Files\\Eagle' }), /Invalid/);
 });
@@ -237,7 +239,7 @@ test('UI layout and sort settings survive restart, stay synchronized, and reject
   assert.equal(saved.sort, 'modifiedAt'); assert.equal(saved.sortBy, 'modifiedAt');
   assert.equal(saved.order, 'asc'); assert.equal(saved.sortDirection, 'asc');
   assert.equal(saved.inspectorVisible, false);
-  const restarted = new Library(f.libraryRoot);
+  const restarted = f.openLibrary();
   assert.deepEqual(restarted.snapshot().settings, saved);
   assert.doesNotThrow(() => restarted.query());
   restarted.setSettings({ layout: 'list', sortBy: 'name', sortDirection: 'desc' });
@@ -318,7 +320,7 @@ test('folder moves and fractional ordering persist while invalid changes and cyc
   assert.deepEqual(f.library.snapshot().folders.map(folder => folder.order), [0, 1, 2]);
   f.library.updateFolder(third.id, { order: 0.5 });
   f.library.updateFolder(second.id, { parentId: third.id, order: 0 });
-  const restarted = new Library(f.libraryRoot);
+  const restarted = f.openLibrary();
   assert.equal(restarted.snapshot().folders.find(folder => folder.id === third.id).order, 0.5);
   assert.equal(restarted.snapshot().folders.find(folder => folder.id === second.id).parentId, third.id);
   const before = restarted.snapshot();
@@ -352,7 +354,7 @@ test('tag group CRUD and global rename, merge, and removal deduplicate case-inse
   assert.ok(f.library.snapshot().items.every(item => item.tags.length === 0));
   assert.deepEqual(f.library.snapshot().tagGroups[0].tags, ['New']);
   assert.deepEqual(f.library.snapshot().folders[0].autoTags, []);
-  const restarted = new Library(f.libraryRoot);
+  const restarted = f.openLibrary();
   assert.equal(restarted.snapshot().tagGroups[0].name, 'Updated palette');
   assert.deepEqual(restarted.deleteTagGroup(group.id), { deletedTagGroupId: group.id });
   assert.equal(restarted.snapshot().tagGroups.length, 0);
@@ -361,7 +363,7 @@ test('tag group CRUD and global rename, merge, and removal deduplicate case-inse
 });
 
 test('invalid tag operations and failed metadata replacement leave all records intact', t => {
-  const f = fixture(t);
+  const f = fixture(t, true);
   const folder = f.library.createFolder({ name: 'Keep', autoTags: ['Old'] });
   const item = f.library.importFiles([f.file('keep.txt')], { folderId: folder.id }).added[0];
   const group = f.library.createTagGroup({ name: 'Keep', tags: ['Old'], color: '#abc' });
@@ -387,7 +389,7 @@ test('invalid tag operations and failed metadata replacement leave all records i
 });
 
 test('v0.1 app manifests backfill folder and tag-group fields without overwriting existing metadata or version', t => {
-  const f = fixture(t);
+  const f = fixture(t, true);
   const parent = f.library.createFolder({ name: 'Existing' });
   f.library.createFolder({ name: 'Nested', parentId: parent.id });
   const item = f.library.importFiles([f.file('legacy.txt')], { folderId: parent.id, tags: ['Original tag'] }).added[0];
@@ -397,7 +399,7 @@ test('v0.1 app manifests backfill folder and tag-group fields without overwritin
   delete legacy.settings.layout; delete legacy.settings.sort; delete legacy.settings.order;
   fs.writeFileSync(f.library.manifest, JSON.stringify(legacy));
   const legacyBytes = fs.readFileSync(f.library.manifest);
-  const restarted = new Library(f.libraryRoot), migrated = restarted.snapshot();
+  const restarted = f.openLibrary(), migrated = restarted.snapshot();
   assert.deepEqual(migrated.tagGroups, []);
   assert.deepEqual(migrated.folders.map(folder => folder.autoTags), [[], []]);
   assert.deepEqual(migrated.folders.map(folder => folder.order), [0, 1]);
@@ -409,12 +411,12 @@ test('v0.1 app manifests backfill folder and tag-group fields without overwritin
   assert.deepEqual(persisted.tagGroups, []);
   assert.deepEqual(persisted.items[0], item);
   assert.equal(persisted.folders[1].order, 1);
-  assert.deepEqual(new Library(f.libraryRoot).snapshot().folders[0].autoTags, []);
-  assert.equal(new Library(f.libraryRoot).snapshot().folders[0].name, 'Existing renamed');
+  assert.deepEqual(f.openLibrary().snapshot().folders[0].autoTags, []);
+  assert.equal(f.openLibrary().snapshot().folders[0].name, 'Existing renamed');
 });
 
 function advancedFixture(t) {
-  const f = fixture(t);
+  const f = fixture(t, true);
   const items = f.library.importFiles([
     f.file('Landscape.svg', '<svg width="100" height="50"><rect width="100"/></svg>'),
     f.file('Portrait.svg', '<svg width="50" height="100"><rect height="100"/></svg>'),
@@ -425,7 +427,7 @@ function advancedFixture(t) {
   const modified = ['2026-10-04T22:00:00.000Z', '2026-10-05T00:00:00.000Z', '2026-10-06T12:00:00.000Z'];
   manifest.items.forEach((item, index) => { item.addedAt = added[index]; item.modifiedAt = modified[index]; });
   fs.writeFileSync(f.library.manifest, JSON.stringify(manifest));
-  f.library = new Library(f.libraryRoot);
+  f.library = f.openLibrary();
   return { ...f, items };
 }
 
@@ -524,7 +526,7 @@ test('trusted media normalization persists bounded EXIF and dHash while public e
   assert.equal(saved.exif.Make, 'Camera');
   assert.equal(saved.perceptualHash, 'abcdef0123456789');
   assert.equal(saved.duration, 2.5);
-  assert.equal(new Library(f.libraryRoot).snapshot().items[0].perceptualHash, saved.perceptualHash);
+  assert.equal(f.openLibrary().snapshot().items[0].perceptualHash, saved.perceptualHash);
   const before = f.library.snapshot();
   for (const patch of [{ width: 0 }, { height: Infinity }, { duration: -1 }, { colors: ['red'] }, { colors: Array(33).fill('#fff') }, { perceptualHash: 'not-a-hash' }, { exif: { GPSLatitude: 1 } }, { exif: { Make: { nested: true } } }, { exif: { ISO: Infinity } }, { exif: { Make: 'x'.repeat(2049) } }, { width: 42, fileName: 'bad' }, { previewStatus: 'run-script' }]) assert.throws(() => f.library.updateMediaMetadata(item.id, patch));
   assert.throws(() => f.library.updateItems([item.id], { width: 42 }), /Unsupported/);
@@ -554,7 +556,7 @@ test('tag edits rewrite nested smart literals and folder deletion removes stale 
   const removed = f.library.deleteFolder(folder.id);
   assert.deepEqual(removed.updatedSmartFolderIds, [direct.id]);
   assert.deepEqual(f.library.snapshot().smartFolders.find(candidate => candidate.id === direct.id).rules, { any: [] });
-  assert.doesNotThrow(() => new Library(f.libraryRoot));
+  assert.doesNotThrow(() => f.openLibrary());
   assert.equal(f.library.snapshot().items.length, 1);
 });
 
@@ -605,7 +607,7 @@ test('single-item lookup and paginated queries return isolated metadata with sta
 });
 
 test('media batches validate every entry and commit once, preserving bytes and atomic failure behavior', t => {
-  const f = fixture(t), items = f.library.importFiles([f.file('one.txt'), f.file('two.txt')]).added;
+  const f = fixture(t, true), items = f.library.importFiles([f.file('one.txt'), f.file('two.txt')]).added;
   const revision = f.library.queryPage().revision;
   const rename = fs.renameSync;
   let commits = 0;
@@ -626,7 +628,7 @@ test('media batches validate every entry and commit once, preserving bytes and a
 });
 
 test('FTS trigram candidates preserve exact substring, quote, exclusion, short and Unicode search semantics', t => {
-  const f = fixture(t);
+  const f = fixture(t, true);
   const items = f.library.importFiles(Array.from({ length: 5 }, (_, index) => f.file(`search${index}.txt`))).added;
   const metadata = [
     { name: 'Alpha palette', tags: ['Red', 'Blue'], notes: 'violet highlights' },
@@ -650,7 +652,7 @@ test('FTS trigram candidates preserve exact substring, quote, exclusion, short a
 });
 
 test('search cache refreshes after mutations and restart, detects manifest edits, and falls back on corruption', t => {
-  const f = fixture(t), item = f.library.importFiles([f.file('Alpha.txt', 'self-owned bytes')], { tags: ['Original'] }).added[0];
+  const f = fixture(t, true), item = f.library.importFiles([f.file('Alpha.txt', 'self-owned bytes')], { tags: ['Original'] }).added[0];
   assert.equal(f.library.query({ search: 'alpha' }).length, 1);
   assert.equal(f.library.getSearchIndexInfo().ready, true);
   f.library.updateItems([item.id], { name: 'Different needle' });
@@ -703,7 +705,7 @@ test('manual item orders are independent per folder, persistent and non-destruct
 });
 
 test('a redirected search cache falls back without adopting or writing to its target', t => {
-  const f = fixture(t), item = f.library.importFiles([f.file('Alpha.txt')]).added[0];
+  const f = fixture(t, true), item = f.library.importFiles([f.file('Alpha.txt')]).added[0];
   assert.equal(f.library.query({ search: 'alpha' })[0].id, item.id);
   f.library.close();
   const cache = path.join(f.libraryRoot, 'cache'), retained = path.join(f.libraryRoot, 'retained-cache');
@@ -827,7 +829,7 @@ test('folder, tag, smart, membership and manual order history restores whole met
 });
 
 test('new imports clear prior history only on success, and failed undo, redo or edits preserve both stacks atomically', t => {
-  const f = fixture(t), source = f.file('First.txt', 'first own bytes'), first = f.library.importFiles([source]).added[0];
+  const f = fixture(t, true), source = f.file('First.txt', 'first own bytes'), first = f.library.importFiles([source]).added[0];
   f.library.updateItems([first.id], { name: 'Edited first' });
   const initialHistory = f.library.getHistoryInfo();
   assert.equal(f.library.importFiles([source]).duplicates.length, 1);
@@ -890,7 +892,7 @@ test('history retains at most ten steps and a real 64 MiB UTF-8 budget, evicting
 });
 
 test('older version-one manifests safely backfill annotations without writes and history remains session scoped', t => {
-  const f = fixture(t), item = f.library.importFiles([f.file('older.txt')]).added[0];
+  const f = fixture(t, true), item = f.library.importFiles([f.file('older.txt')]).added[0];
   f.library.updateItems([item.id], { name: 'Persistent edit' });
   const old = JSON.parse(fs.readFileSync(f.library.manifest, 'utf8'));
   delete old.items[0].annotations;
@@ -907,5 +909,5 @@ test('older version-one manifests safely backfill annotations without writes and
   assert.equal(f.openLibrary().getHistoryInfo().undoCount, 0);
   current.items[0].annotations[0].x = 2;
   fs.writeFileSync(f.library.manifest, JSON.stringify(current));
-  assert.throws(() => new Library(f.libraryRoot), /Annotation/);
+  assert.throws(() => f.openLibrary(), /Annotation/);
 });
