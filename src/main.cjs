@@ -13,6 +13,8 @@ const { LocalAPI } = require('./local-api.cjs');
 const { captureWebPage } = require('./web-capture.cjs');
 const { PluginManager } = require('./plugins.cjs');
 const { importFolder } = require('./folder-import.cjs');
+const { AIService } = require('./ai.cjs');
+const { readClipboardCapture } = require('./clipboard.cjs');
 
 const codeRoot = path.resolve(__dirname, '..');
 const identity = JSON.parse(fs.readFileSync(path.join(codeRoot, '.project-identity.json'), 'utf8'));
@@ -47,12 +49,12 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'thumb', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'preview', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
-let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager;
+let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 const uiRoot = path.join(codeRoot, 'ui');
 const pdfViewerOrigin = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: thumb: preview: data: blob:; media-src media: blob:; font-src 'self' media:; frame-src media:; connect-src 'self' media: blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'";
-const uiFiles = new Set(['index.html','app.css','app.js','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
+const uiFiles = new Set(['index.html','app.css','app.js','ai-ui.js','ai.css','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 function mediaFile(id) {
@@ -135,7 +137,7 @@ function registerProtocols() {
     catch { return new Response('Preview unavailable',{status:422}); }
   });
 }
-async function analyzeImported(result, target=library) {
+async function analyzeImported(result, target=library, {automaticAI=true}={}) {
     const entries=[];
     for(const item of result.added||[]){
       if(item.kind==='image'||item.ext==='psd'||item.ext==='wav'){
@@ -144,7 +146,18 @@ async function analyzeImported(result, target=library) {
       }
     }
     for(let offset=0;offset<entries.length;offset+=1000)target.updateMediaMetadataBatch(entries.slice(offset,offset+1000));
+    if(automaticAI)aiService?.imported(result,target);
     return result;
+}
+async function prepareAIImage(item,file){
+  if(item.size>200*1024*1024||(item.width&&item.height&&item.width*item.height>20e6))throw new Error('AI 이미지 분석은 200 MiB / 20 MP 이하를 지원합니다.');
+  if(item.kind!=='image'&&item.ext!=='psd')throw new Error('이미지 자료를 선택해 주세요.');
+  let image=item.ext==='psd'?nativeImage.createFromBuffer(decodePSD(file).png):nativeImage.createFromPath(file);
+  if(!image||image.isEmpty())throw new Error('이 형식은 AI 분석용 이미지로 변환할 수 없습니다. PNG/JPEG/WebP 또는 지원되는 PSD를 사용해 주세요.');
+  const size=image.getSize();if(size.width*size.height>20e6)throw new Error('AI 이미지 분석은 20 MP 이하를 지원합니다.');
+  const scale=Math.min(1,1024/size.width,1024/size.height);
+  image=image.resize({width:Math.max(1,Math.round(size.width*scale)),height:Math.max(1,Math.round(size.height*scale))});
+  const png=image.toPNG();if(png.length>8*1024*1024)throw new Error('AI 분석용 이미지가 8 MiB를 초과합니다.');return png;
 }
 function notifyChanged(reason='api'){if(win&&!win.isDestroyed())win.webContents.send('nest:changed',{reason,revision:library.state.revision});}
 function sendCommand(command){if(win&&!win.isDestroyed())win.webContents.send('nest:command',{command});}
@@ -152,9 +165,9 @@ function createMenu(){
  const command=(label,value,accelerator)=>({label,accelerator,click:()=>sendCommand(value)});
  Menu.setApplicationMenu(Menu.buildFromTemplate([
   {label:'파일',submenu:[command('자료 가져오기','import','CmdOrCtrl+O'),command('폴더 가져오기','import-folder'),command('새 폴더','new-folder','CmdOrCtrl+Shift+N'),{type:'separator'},command('백업 및 복구','backup'),{role:'quit',label:'종료'}]},
-  {label:'편집',submenu:[{label:'실행 취소',accelerator:'CmdOrCtrl+Z',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.undo():sendCommand('undo'))},{label:'다시 실행',accelerator:'CmdOrCtrl+Shift+Z',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.redo():sendCommand('redo'))},{type:'separator'},{role:'cut',label:'잘라내기'},{role:'copy',label:'복사'},{role:'paste',label:'붙여넣기'},{label:'모두 선택',accelerator:'CmdOrCtrl+A',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.selectAll():sendCommand('select-all'))}]},
+  {label:'편집',submenu:[{label:'실행 취소',accelerator:'CmdOrCtrl+Z',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.undo():sendCommand('undo'))},{label:'다시 실행',accelerator:'CmdOrCtrl+Shift+Z',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.redo():sendCommand('redo'))},{type:'separator'},{role:'cut',label:'잘라내기'},{role:'copy',label:'복사'},{label:'붙여넣기',accelerator:'CmdOrCtrl+V',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; if(el?.matches('input,textarea,[contenteditable=true]'))return 'text'; return document.querySelector('dialog[open]')?'dialog':'library'; })()").then(target=>{if(target==='text')win.webContents.paste();else if(target==='library')sendCommand('paste');})},{label:'모두 선택',accelerator:'CmdOrCtrl+A',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.selectAll():sendCommand('select-all'))}]},
   {label:'보기',submenu:[command('격자 보기','layout-grid'),command('목록 보기','layout-list'),command('정보 패널','toggle-inspector'),{type:'separator'},command('어두운 테마','theme-dark'),command('밝은 테마','theme-light')]},
-  {label:'도구',submenu:[command('웹 자료 수집','capture'),command('클립보드 수집','paste','CmdOrCtrl+Shift+V'),command('유사 및 중복 자료','similar'),command('브라우저·로컬 API 연결','integration'),command('플러그인 액션','plugins')]}
+  {label:'도구',submenu:[command('AI 검색 및 자동 태깅','ai'),command('웹 자료 수집','capture'),command('클립보드 수집','paste','CmdOrCtrl+Shift+V'),command('유사 및 중복 자료','similar'),command('브라우저·로컬 API 연결','integration'),command('플러그인 액션','plugins')]}
  ]));
 }
 function registerIPC() {
@@ -189,23 +202,25 @@ function registerIPC() {
   handle('redoMetadata',()=>library.redoMetadata());
   handle('setAnnotations',(id,annotations)=>library.setAnnotations(id,annotations));
   handle('capture',async value=>analyzeImported(await captureService.capture(value)));
-  handle('pasteClipboard',async()=>{
-    const image=clipboard.readImage();let value;
-    if(!image.isEmpty()){const png=image.toPNG();if(png.length>20*1024*1024)throw new Error('클립보드 이미지 제한: 20 MiB');value={mode:'image',imageData:png.toString('base64'),title:'클립보드 이미지'};}
-    else{const text=clipboard.readText();if(!text.trim())throw new Error('클립보드에 이미지나 텍스트가 없습니다.');let url;try{const parsed=new URL(text.trim());if(['http:','https:'].includes(parsed.protocol))url=parsed.href;}catch{}value=url?{mode:'bookmark',url}:{mode:'text',text};}
-    return analyzeImported(await captureService.capture(value));
-  });
+  handle('pasteClipboard',async()=>analyzeImported(await captureService.capture(await readClipboardCapture(clipboard,nativeImage))));
   handle('findSimilar',async options=>{
-    const settings=options||{};if(settings.analyze){const pending=library.snapshot().items.filter(item=>!item.trashedAt&&!item.perceptualHash&&(item.kind==='image'||item.ext==='psd')).slice(0,200);await analyzeImported({added:pending});}
+    const settings=options||{};if(settings.analyze){const pending=library.snapshot().items.filter(item=>!item.trashedAt&&!item.perceptualHash&&(item.kind==='image'||item.ext==='psd')).slice(0,200);await analyzeImported({added:pending},library,{automaticAI:false});}
     return similarImages(library.snapshot().items,settings);
   });
   handle('findExactDuplicates',()=>library.groupDuplicates().map(group=>group.filter(item=>!item.trashedAt)).filter(group=>group.length>1));
   handle('apiInfo',()=>({...localAPI.info(),...(apiError?{error:apiError}:{})}));
   handle('startAPI',async()=>{apiError=null;return localAPI.start();});
   handle('stopAPI',()=>localAPI.stop());
-  handle('copyAPIToken',()=>{clipboard.writeText(localAPI.token);return true;});
+  handle('copyAPIToken',async()=>{await clipboard.writeText(localAPI.token);return true;});
   handle('listPlugins',()=>pluginManager.list());
   handle('runPlugin',(id,command,context)=>pluginManager.run(id,command,context));
+  handle('aiStatus',()=>aiService.status());
+  handle('aiConfigure',patch=>aiService.saveConfig(patch));
+  handle('aiCheck',()=>aiService.checkConnection());
+  handle('aiStart',options=>aiService.startJob(options));
+  handle('aiCancel',()=>aiService.cancel());
+  handle('aiSearch',options=>aiService.search(options));
+  handle('aiRelease',()=>aiService.release());
   handle('setSettings', patch => {
     const selected = {};
     for (const key of ['layout', 'thumbnailSize', 'sort', 'order', 'theme', 'inspectorVisible']) if (Object.hasOwn(patch || {}, key)) selected[key] = patch[key];
@@ -216,6 +231,7 @@ function registerIPC() {
   handle('listBackups', () => backupManager.list());
   handle('createBackup', () => backupManager.create(library));
   handle('restoreBackup', id => {
+    if(aiService?.busy())throw new Error('진행 중인 AI 작업을 중지한 뒤 복구해 주세요.');
     const restored=backupManager.restore(id),relative=path.relative(dataRoot,restored.root).replace(/\\/g,'/');
     const settings=path.join(dataRoot,'library-location.json'),temporary=path.join(dataRoot,'library-location-'+crypto.randomUUID()+'.tmp');assertOrdinaryPath(settings);
     try{fs.writeFileSync(temporary,JSON.stringify({application:'nest-library-location',relative}),{flag:'wx'});fs.renameSync(temporary,settings);}catch(error){restored.close();throw error;}finally{if(fs.existsSync(temporary))fs.unlinkSync(temporary);}
@@ -268,6 +284,7 @@ app.whenReady().then(async () => {
   library.clearMetadataHistory();
   captureService=new CaptureService(dataRoot,()=>library,{screenshot:url=>captureWebPage(url,{BrowserWindow,session})});
   pluginManager=new PluginManager(projectRoot,()=>library);
+  aiService=new AIService(dataRoot,()=>library,{prepareImage:prepareAIImage,onChanged:notifyChanged});
   localAPI=new LocalAPI(dataRoot,()=>library,captureService,async result=>{await analyzeImported(result);notifyChanged();});
   if(localAPI.enabled)try{await localAPI.start();}catch(error){apiError=String(error.message);}
   registerProtocols(); registerIPC();
@@ -282,4 +299,4 @@ app.whenReady().then(async () => {
   createWindow();createMenu();
 }).catch(error => { fs.writeFileSync(path.join(dataRoot, 'startup-error.log'), error.stack || String(error)); app.quit(); });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => {localAPI?.stop(true).catch(()=>{});library?.close();});
+app.on('will-quit', () => {aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});

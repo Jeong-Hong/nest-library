@@ -686,7 +686,7 @@ function keyboard(event){
   if(editing)return;
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='a'){event.preventDefault();selectAllItems();return;}
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='i'){event.preventDefault();importFiles();return;}
-  if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.key.toLowerCase()==='v'){event.preventDefault();pasteClipboard();return;}
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='v'&&!document.querySelector('dialog[open]')){event.preventDefault();pasteClipboard();return;}
   if(event.key==='Escape'){state.selected.clear();closeContext();updateSelectionDisplay();renderStatus();renderInspector();return;}
   if(event.key==='Delete'&&state.selected.size){event.preventDefault();if(state.section!=='trash')modifyTrash(false);return;}
   if((event.code==='Space'||event.key==='Enter')&&state.selected.size===1){event.preventDefault();openPreview([...state.selected][0]);return;}
@@ -703,4 +703,5 @@ async function initialize(){
     await refresh({snapshot:false});setLayout(state.layout,false);if(api.onChanged)unsubscribeChanged=api.onChanged(onLibraryChanged);if(api.onCommand)unsubscribeCommand=api.onCommand(dispatchCommand);
   }catch(error){fail(error);loading(false);}
 }
+window.nestAIHooks=Object.freeze({selection:()=>[...state.selected],preview:id=>openPreview(id)});
 initialize();
