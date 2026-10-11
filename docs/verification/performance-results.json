@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-10-11T12:48:12.488Z",
+  "fixtureDirectory": "D:\\Projects\\EagleReplica\\work\\test-fixtures\\eagle-replica-performance-9IqGJF",
+  "libraryRoot": "D:\\Projects\\EagleReplica\\work\\test-fixtures\\eagle-replica-performance-9IqGJF\\owned-library",
+  "records": 10000,
+  "node": "v24.21.0",
+  "fixtureMs": 2981.98,
+  "manifestBytes": 8433093,
+  "loadMs": 169.89,
+  "coldSearchMs": 132.54,
+  "warmSearchMedianMs": 0.72,
+  "fallbackSearchMedianMs": 2.21,
+  "queryPage200Ms": 35.88,
+  "getItem100Ms": 15.36,
+  "mediaBatch100CommitMs": 82.77,
+  "mediaRefreshMs": 9.58,
+  "editCommitMs": 81.32,
+  "editRefreshMs": 13.3,
+  "restartLoadMs": 116.49,
+  "restartSearchMs": 72.28,
+  "rssMiB": 258.38,
+  "indexBytes": 9170944,
+  "knownSearches": {
+    "aftereditneedle": 1,
+    "benchmarkneedle": 1,
+    "collection-21": 100,
+    "series-1": 1000
+  }
+}

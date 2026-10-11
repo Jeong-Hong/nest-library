@@ -1,0 +1,23 @@
+{
+  "application": "nest-library-plugin",
+  "version": 1,
+  "id": "example",
+  "name": "Nest 예제 액션",
+  "description": "선택한 자료에 reference 태그를 추가하거나 별점 4 이상 스마트 폴더를 만듭니다.",
+  "commands": [
+    {
+      "id": "tag-reference",
+      "label": "reference 태그 추가",
+      "description": "기존 태그를 유지하고 reference 태그를 추가합니다.",
+      "action": "add-tags",
+      "tags": ["reference"]
+    },
+    {
+      "id": "four-stars",
+      "label": "별점 4 이상 스마트 폴더 만들기",
+      "description": "전체 라이브러리에서 별점이 4 이상인 자료의 스마트 폴더를 새로 만듭니다.",
+      "action": "create-smart-folder",
+      "folder": { "name": "별점 4 이상", "rules": { "field": "rating", "op": "gte", "value": 4 } }
+    }
+  ]
+}

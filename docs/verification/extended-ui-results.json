@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "folder rename, move, auto tags and item assignment through UI",
+      "passed": true
+    },
+    {
+      "name": "tag groups and global rename/merge update assigned items and auto tags",
+      "passed": true
+    },
+    {
+      "name": "folder subtree deletion preserves every asset and removes memberships",
+      "passed": true
+    },
+    {
+      "name": "tag removal and group deletion leave files intact and persist",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

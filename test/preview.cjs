@@ -1,0 +1,24 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { _electron } = require('playwright-core');
+const root = path.resolve(__dirname, '..');
+const env = { ...process.env, NEST_TEST_MODE: '1', NEST_TEST_RUN: 'preview-v010' };
+delete env.ELECTRON_RUN_AS_NODE;
+let app;
+(async () => {
+  app = await _electron.launch({ executablePath: path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe'), args: [root], env });
+  const page = await app.firstWindow();
+  await page.waitForFunction(() => document.querySelectorAll('.item-card').length === 12);
+  await page.locator('#layout-waterfall').click();
+  await page.locator('#sort-select').selectOption('name:asc');
+  const id = await page.evaluate(async () => (await library.snapshot()).items.find(i => i.name === 'Color notes').id);
+  await page.locator('#card-' + id).click();
+  await page.waitForFunction(() => document.getElementById('field-name')?.value === 'Color notes' && document.querySelector('.inspector-preview img')?.naturalWidth > 0);
+  await page.waitForFunction(() => document.querySelectorAll('.thumbnail img').length >= 6 && [...document.querySelectorAll('.thumbnail img')].filter(i => i.naturalWidth > 0).length >= 6);
+  await page.evaluate(() => { document.getElementById('content-area').scrollTop = 0; return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+  const screenshot = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG().toString('base64'));
+  const destination = path.join(root, 'work', 'verification', 'nest-library-preview.png');
+  fs.writeFileSync(destination, Buffer.from(screenshot, 'base64'));
+  console.log(destination);
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { if (app) await app.close(); });

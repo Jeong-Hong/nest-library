@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "WAV preview loads duration and byte ranges",
+      "passed": true
+    },
+    {
+      "name": "text preview is inert and preserves markup literally",
+      "passed": true
+    },
+    {
+      "name": "PDF response and embedded viewer load",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "diagnostics": []
+}

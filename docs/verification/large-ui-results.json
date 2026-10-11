@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "records": 10000,
+  "domLimit": 200,
+  "firstViewMs": 529,
+  "searchViewMs": 953,
+  "index": {
+    "available": true,
+    "ready": true,
+    "rebuilds": 0,
+    "refreshes": 0,
+    "lastBuildMs": 4.3236000000001695,
+    "lastCandidateCount": 1,
+    "error": null
+  },
+  "errors": []
+}

@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "metadata undo and redo preserve the asset and latest extracted media information",
+      "passed": true
+    },
+    {
+      "name": "image notes and rectangles use bounded original-image coordinates and survive restart",
+      "passed": true
+    },
+    {
+      "name": "unsaved annotations offer a discard choice and delete can be undone without changing image bytes",
+      "passed": true
+    },
+    {
+      "name": "Nest plugin UI adds tags in one undo step and creates a matching smart folder",
+      "passed": true
+    },
+    {
+      "name": "native menu commands change layout and open the integration dialog",
+      "passed": true
+    },
+    {
+      "name": "folder import UI preserves a selected folder hierarchy and original bytes",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

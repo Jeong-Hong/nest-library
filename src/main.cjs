@@ -1,0 +1,285 @@
+const { app, BrowserWindow, ipcMain, dialog, protocol, shell, nativeImage, session, clipboard, Menu } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { Readable } = require('node:stream');
+const { Library } = require('./store.cjs');
+const { seedLibrary } = require('./seed.cjs');
+const { decodePSD, inspectMedia } = require('./media.cjs');
+const { BackupManager } = require('./backup.cjs');
+const { ThumbnailCache } = require('./thumb-cache.cjs');
+const { CaptureService, similarImages } = require('./capture.cjs');
+const { LocalAPI } = require('./local-api.cjs');
+const { captureWebPage } = require('./web-capture.cjs');
+const { PluginManager } = require('./plugins.cjs');
+const { importFolder } = require('./folder-import.cjs');
+
+const codeRoot = path.resolve(__dirname, '..');
+const identity = JSON.parse(fs.readFileSync(path.join(codeRoot, '.project-identity.json'), 'utf8'));
+if (identity.id !== 'nest-library-independent-project') throw new Error('독립 프로젝트 식별자가 없습니다.');
+const projectRoot = path.resolve(codeRoot, identity.projectRelative || '.');
+if(projectRoot!==codeRoot){const storageIdentity=JSON.parse(fs.readFileSync(path.join(projectRoot,'.project-identity.json'),'utf8'));if(storageIdentity.id!==identity.id)throw new Error('독립 저장 경로 식별자가 없습니다.');}
+function assertOrdinaryPath(target) {
+  let current = path.parse(path.resolve(target)).root;
+  for (const part of path.resolve(target).slice(current.length).split(path.sep).filter(Boolean)) {
+    current = path.join(current, part);
+    if (fs.existsSync(current) && fs.lstatSync(current).isSymbolicLink()) throw new Error('프로젝트 경로에 링크를 사용할 수 없습니다.');
+  }
+}
+assertOrdinaryPath(projectRoot);
+assertOrdinaryPath(codeRoot);
+const testMode = process.env.NEST_TEST_MODE === '1';
+const testRun = process.env.NEST_TEST_RUN || 'default';
+if (testMode && !/^[a-zA-Z0-9_-]{1,64}$/.test(testRun)) throw new Error('Invalid test run id');
+const dataRoot = testMode ? path.join(projectRoot, 'work', 'ui-tests', testRun) : path.join(projectRoot, 'data');
+assertOrdinaryPath(dataRoot);
+fs.mkdirSync(path.join(dataRoot, 'profile'), { recursive: true });
+app.setName('Nest Library');
+app.setPath('userData', path.join(dataRoot, 'profile'));
+app.setPath('sessionData', path.join(dataRoot, 'profile'));
+fs.mkdirSync(path.join(dataRoot, 'profile', 'crashes'), { recursive: true });
+app.setPath('crashDumps', path.join(dataRoot, 'profile', 'crashes'));
+app.setAppLogsPath(path.join(dataRoot, 'profile', 'logs'));
+if (!testMode && !app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app-ui', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'media', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+  { scheme: 'thumb', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'preview', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager;
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+const uiRoot = path.join(codeRoot, 'ui');
+const pdfViewerOrigin = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
+const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: thumb: preview: data: blob:; media-src media: blob:; font-src 'self' media:; frame-src media:; connect-src 'self' media: blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'";
+const uiFiles = new Set(['index.html','app.css','app.js','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
+const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+
+function mediaFile(id) {
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new Error('Invalid media id');
+  const item = library.getItem(id);
+  if (!item) throw new Error('파일을 찾을 수 없습니다.');
+  // The store owns all file coordinates; renderer supplies identifiers only.
+  const file = library.resolveItemFile(id);
+  const filesRoot = path.resolve(library.root, 'files');
+  if (!file.startsWith(filesRoot + path.sep)) throw new Error('Invalid stored coordinate');
+  assertOrdinaryPath(file);
+  const stat = fs.statSync(file);
+  if (!stat.isFile()) throw new Error('Not a regular media file');
+  return { item, file, stat };
+}
+function streamFile(file, type, range, stat) {
+  const headers = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': 'app-ui://nest' };
+  let start = 0, end = stat.size - 1, status = 200;
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!match || (!match[1] && !match[2])) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stat.size}` } });
+    if (!match[1]) start = Math.max(0, stat.size - Number(match[2]));
+    else { start = Number(match[1]); if (match[2]) end = Number(match[2]); }
+    end = Math.min(end, stat.size - 1);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stat.size}` } });
+    headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`; status = 206;
+  }
+  headers['Content-Length'] = String(Math.max(0, end - start + 1));
+  if (!stat.size) return new Response(null, { headers });
+  return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), { status, headers });
+}
+function placeholder(item) {
+  const label = (item.ext || item.kind || 'FILE').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  return new Response(`<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240"><rect width="360" height="240" fill="#303239"/><rect x="140" y="65" width="80" height="95" rx="8" fill="#41444d"/><path d="M152 86h56M152 101h46M152 116h50" stroke="#828692" stroke-width="4"/><text x="180" y="193" text-anchor="middle" fill="#bec2cd" font-family="sans-serif" font-size="18">${label}</text></svg>`, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
+}
+function registerProtocols() {
+  protocol.handle('app-ui', request => {
+    try {
+      const url = new URL(request.url);
+      const requested = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+      if (url.hostname !== 'nest' || !uiFiles.has(requested)) return new Response('Not found', { status: 404 });
+      const file = path.join(uiRoot, requested);
+      return new Response(fs.readFileSync(file), { headers: { 'Content-Type': contentTypes[path.extname(file)], 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff' } });
+    } catch { return new Response('Not found', { status: 404 }); }
+  });
+  protocol.handle('media', request => {
+    try {
+      const url = new URL(request.url);
+      if (url.hostname !== 'library') return new Response('Not found', { status: 404 });
+      const { item, file, stat } = mediaFile(decodeURIComponent(url.pathname.slice(1)));
+      const type = item.mime || 'application/octet-stream';
+      const result = streamFile(file, type, request.headers.get('range'), stat);
+      result.headers.set('Content-Security-Policy', item.ext === 'pdf'
+        ? `default-src 'none'; style-src 'unsafe-inline' ${pdfViewerOrigin}; frame-src ${pdfViewerOrigin}; object-src media:; script-src 'none'`
+        : "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      return result;
+    } catch { return new Response('Not found', { status: 404 }); }
+  });
+  protocol.handle('thumb', async request => {
+    try {
+      const url = new URL(request.url);
+      if (url.hostname !== 'library') return new Response('Not found', { status: 404 });
+      const { item, file, stat } = mediaFile(decodeURIComponent(url.pathname.slice(1)));
+      if (item.kind === 'image' && ['svg', 'gif', 'webp'].includes(item.ext.toLowerCase())) return streamFile(file, item.mime, null, stat);
+      if (!['image', 'video', 'document'].includes(item.kind) && item.ext !== 'psd') return placeholder(item);
+      const buffer = await thumbnailCache.get(item.sha256+':'+item.ext, async () => {
+        let image;
+        if (item.ext === 'psd') image = nativeImage.createFromBuffer(decodePSD(file).png);
+        else try { image = await nativeImage.createThumbnailFromPath(file, { width: 640, height: 640 }); } catch { image = nativeImage.createFromPath(file); }
+        if (!image || image.isEmpty()) return null;
+        const size=image.getSize(),scale=Math.min(1,640/size.width,640/size.height);
+        return image.resize({ width: Math.max(1,Math.round(size.width*scale)),height:Math.max(1,Math.round(size.height*scale)) }).toPNG();
+      });
+      if(!buffer)return placeholder(item);
+      return new Response(buffer, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } });
+    } catch { return new Response('Not found', { status: 404 }); }
+  });
+  protocol.handle('preview', request => {
+    try { const url=new URL(request.url);if(url.hostname!=='library')throw new Error('Invalid origin');const {item,file}=mediaFile(decodeURIComponent(url.pathname.slice(1)));if(item.ext!=='psd')return new Response('Unsupported',{status:415});return new Response(decodePSD(file).png,{headers:{'Content-Type':'image/png','Cache-Control':'no-store'}}); }
+    catch { return new Response('Preview unavailable',{status:422}); }
+  });
+}
+async function analyzeImported(result, target=library) {
+    const entries=[];
+    for(const item of result.added||[]){
+      if(item.kind==='image'||item.ext==='psd'||item.ext==='wav'){
+        try{const metadata=await inspectMedia(item,target.resolveItemFile(item.id),nativeImage);if(Object.keys(metadata).length)entries.push({id:item.id,patch:metadata});}
+        catch(error){entries.push({id:item.id,patch:{previewStatus:'unsupported',mediaError:String(error.message).slice(0,2048)}});}
+      }
+    }
+    for(let offset=0;offset<entries.length;offset+=1000)target.updateMediaMetadataBatch(entries.slice(offset,offset+1000));
+    return result;
+}
+function notifyChanged(reason='api'){if(win&&!win.isDestroyed())win.webContents.send('nest:changed',{reason,revision:library.state.revision});}
+function sendCommand(command){if(win&&!win.isDestroyed())win.webContents.send('nest:command',{command});}
+function createMenu(){
+ const command=(label,value,accelerator)=>({label,accelerator,click:()=>sendCommand(value)});
+ Menu.setApplicationMenu(Menu.buildFromTemplate([
+  {label:'파일',submenu:[command('자료 가져오기','import','CmdOrCtrl+O'),command('폴더 가져오기','import-folder'),command('새 폴더','new-folder','CmdOrCtrl+Shift+N'),{type:'separator'},command('백업 및 복구','backup'),{role:'quit',label:'종료'}]},
+  {label:'편집',submenu:[{label:'실행 취소',accelerator:'CmdOrCtrl+Z',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.undo():sendCommand('undo'))},{label:'다시 실행',accelerator:'CmdOrCtrl+Shift+Z',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.redo():sendCommand('redo'))},{type:'separator'},{role:'cut',label:'잘라내기'},{role:'copy',label:'복사'},{role:'paste',label:'붙여넣기'},{label:'모두 선택',accelerator:'CmdOrCtrl+A',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.selectAll():sendCommand('select-all'))}]},
+  {label:'보기',submenu:[command('격자 보기','layout-grid'),command('목록 보기','layout-list'),command('정보 패널','toggle-inspector'),{type:'separator'},command('어두운 테마','theme-dark'),command('밝은 테마','theme-light')]},
+  {label:'도구',submenu:[command('웹 자료 수집','capture'),command('클립보드 수집','paste','CmdOrCtrl+Shift+V'),command('유사 및 중복 자료','similar'),command('브라우저·로컬 API 연결','integration'),command('플러그인 액션','plugins')]}
+ ]));
+}
+function registerIPC() {
+  const importAndAnalyze=paths=>analyzeImported(library.importFiles(paths));
+  function handle(name, fn) {
+    ipcMain.handle(`nest:${name}`, async (event, ...args) => {
+      if (!win || event.sender !== win.webContents || !event.senderFrame.url.startsWith('app-ui://nest/')) throw new Error('Unauthorized app frame');
+      return fn(...args);
+    });
+  }
+  handle('snapshot', () => library.snapshot());
+  handle('query', filters => library.query(filters || {}));
+  handle('queryPage', (filters, page) => library.queryPage(filters || {}, page || {}));
+  handle('setFolderItemOrder', (id, ids) => library.setFolderItemOrder(id, ids));
+  handle('createFolder', value => library.createFolder(value));
+  handle('updateFolder', (id, patch) => library.updateFolder(id, patch));
+  handle('deleteFolder', id => library.deleteFolder(id));
+  handle('createTagGroup', value => library.createTagGroup(value));
+  handle('updateTagGroup', (id, patch) => library.updateTagGroup(id, patch));
+  handle('deleteTagGroup', id => library.deleteTagGroup(id));
+  handle('renameTag', (oldName, newName) => library.renameTag(oldName, newName));
+  handle('mergeTags', (names, target) => library.mergeTags(names, target));
+  handle('removeTags', names => library.removeTags(names));
+  handle('createSmartFolder', value => library.createSmartFolder(value));
+  handle('updateSmartFolder', (id, patch) => library.updateSmartFolder(id, patch));
+  handle('deleteSmartFolder', id => library.deleteSmartFolder(id));
+  handle('updateItems', (ids, patch) => library.updateItems(ids, patch));
+  handle('trashItems', ids => library.trashItems(ids));
+  handle('restoreItems', ids => library.restoreItems(ids));
+  handle('getHistoryInfo',()=>library.getHistoryInfo());
+  handle('undoMetadata',()=>library.undoMetadata());
+  handle('redoMetadata',()=>library.redoMetadata());
+  handle('setAnnotations',(id,annotations)=>library.setAnnotations(id,annotations));
+  handle('capture',async value=>analyzeImported(await captureService.capture(value)));
+  handle('pasteClipboard',async()=>{
+    const image=clipboard.readImage();let value;
+    if(!image.isEmpty()){const png=image.toPNG();if(png.length>20*1024*1024)throw new Error('클립보드 이미지 제한: 20 MiB');value={mode:'image',imageData:png.toString('base64'),title:'클립보드 이미지'};}
+    else{const text=clipboard.readText();if(!text.trim())throw new Error('클립보드에 이미지나 텍스트가 없습니다.');let url;try{const parsed=new URL(text.trim());if(['http:','https:'].includes(parsed.protocol))url=parsed.href;}catch{}value=url?{mode:'bookmark',url}:{mode:'text',text};}
+    return analyzeImported(await captureService.capture(value));
+  });
+  handle('findSimilar',async options=>{
+    const settings=options||{};if(settings.analyze){const pending=library.snapshot().items.filter(item=>!item.trashedAt&&!item.perceptualHash&&(item.kind==='image'||item.ext==='psd')).slice(0,200);await analyzeImported({added:pending});}
+    return similarImages(library.snapshot().items,settings);
+  });
+  handle('findExactDuplicates',()=>library.groupDuplicates().map(group=>group.filter(item=>!item.trashedAt)).filter(group=>group.length>1));
+  handle('apiInfo',()=>({...localAPI.info(),...(apiError?{error:apiError}:{})}));
+  handle('startAPI',async()=>{apiError=null;return localAPI.start();});
+  handle('stopAPI',()=>localAPI.stop());
+  handle('copyAPIToken',()=>{clipboard.writeText(localAPI.token);return true;});
+  handle('listPlugins',()=>pluginManager.list());
+  handle('runPlugin',(id,command,context)=>pluginManager.run(id,command,context));
+  handle('setSettings', patch => {
+    const selected = {};
+    for (const key of ['layout', 'thumbnailSize', 'sort', 'order', 'theme', 'inspectorVisible']) if (Object.hasOwn(patch || {}, key)) selected[key] = patch[key];
+    if (library.setSettings) return library.setSettings(selected);
+    return library.updateSettings(selected);
+  });
+  handle('info', () => ({ root: library.root, version: app.getVersion(), testMode, searchIndex:library.getSearchIndexInfo(),thumbnails:thumbnailCache.stats() }));
+  handle('listBackups', () => backupManager.list());
+  handle('createBackup', () => backupManager.create(library));
+  handle('restoreBackup', id => {
+    const restored=backupManager.restore(id),relative=path.relative(dataRoot,restored.root).replace(/\\/g,'/');
+    const settings=path.join(dataRoot,'library-location.json'),temporary=path.join(dataRoot,'library-location-'+crypto.randomUUID()+'.tmp');assertOrdinaryPath(settings);
+    try{fs.writeFileSync(temporary,JSON.stringify({application:'nest-library-location',relative}),{flag:'wx'});fs.renameSync(temporary,settings);}catch(error){restored.close();throw error;}finally{if(fs.existsSync(temporary))fs.unlinkSync(temporary);}
+    library.close();library=restored;return {root:library.root,itemCount:library.snapshot().items.length,restored:true};
+  });
+  handle('inspectMedia', async id => { const {item,file}=mediaFile(id);const metadata=await inspectMedia(item,file,nativeImage);if(Object.keys(metadata).length)library.updateMediaMetadata(id,metadata);return metadata; });
+  handle('recordMediaInfo', (id, values) => { mediaFile(id);const patch={};for(const key of ['width','height','duration','previewStatus'])if(Object.hasOwn(values||{},key))patch[key]=values[key];return library.updateMediaMetadata(id,patch); });
+  handle('importFiles', async () => {
+    const result = await dialog.showOpenDialog(win, { title: '자료 가져오기 — 원본 파일은 유지됩니다', defaultPath: path.join(projectRoot, 'samples'), properties: ['openFile', 'multiSelections'], filters: [{ name: '모든 파일', extensions: ['*'] }] });
+    return result.canceled ? { added: [], duplicates: [], skipped: [] } : importAndAnalyze(result.filePaths);
+  });
+  handle('importFolder',async()=>{
+    const selection=await dialog.showOpenDialog(win,{title:'폴더 가져오기 — 원본과 폴더 구조는 유지됩니다',defaultPath:path.join(projectRoot,'samples'),properties:['openDirectory']});
+    if(selection.canceled)return {added:[],duplicates:[],skipped:[],folders:[]};
+    try{return await analyzeImported(importFolder(library,selection.filePaths[0]));}
+    catch(error){if(!error.partialResult)throw error;const result=error.partialResult;result.skipped.push({path:selection.filePaths[0],reason:error.message});return analyzeImported(result);}
+  });
+  handle('importDropped', paths => {
+    if (!Array.isArray(paths) || paths.length > 1000 || paths.some(value => typeof value !== 'string')) throw new Error('Invalid import selection');
+    return importAndAnalyze(paths);
+  });
+  handle('reveal', id => { const { file } = mediaFile(id); shell.showItemInFolder(file); return true; });
+  handle('openExternal', id => {
+    const { file } = mediaFile(id);
+    return shell.openPath(file).then(error => { if (error) throw new Error(error); return true; });
+  });
+  handle('exportMetadata', async () => {
+    fs.mkdirSync(path.join(dataRoot, 'exports'), { recursive: true });
+    const destination = path.join(dataRoot, 'exports', `library-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+    // Fixed project-owned output prevents writes through an external save dialog.
+    assertOrdinaryPath(destination);
+    fs.writeFileSync(destination, JSON.stringify(library.snapshot(), null, 2), { flag: 'wx' });
+    return { path: destination };
+  });
+}
+function createWindow() {
+  win = new BrowserWindow({ width: 1450, height: 930, minWidth: 1050, minHeight: 650, show: !testMode, backgroundColor: '#1b1d22', title: 'Nest Library', autoHideMenuBar: true, webPreferences: { preload: path.join(codeRoot, 'src', 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, plugins: true, backgroundThrottling: !testMode } });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, url) => { if (!url.startsWith('app-ui://nest/')) event.preventDefault(); });
+  win.loadURL('app-ui://nest/index.html');
+}
+app.whenReady().then(async () => {
+  let libraryRoot=path.join(dataRoot,'library');const location=path.join(dataRoot,'library-location.json');assertOrdinaryPath(location);
+  if(fs.existsSync(location)){const saved=JSON.parse(fs.readFileSync(location,'utf8'));if(saved.application!=='nest-library-location'||!/^restored-libraries\/[a-f0-9-]{36}$/.test(saved.relative))throw new Error('Invalid library selection');libraryRoot=path.join(dataRoot,saved.relative);}
+  if(testMode&&process.env.NEST_TEST_LIBRARY){const fixtureRoot=path.resolve(process.env.NEST_TEST_LIBRARY);if(!fixtureRoot.startsWith(path.join(projectRoot,'work')+path.sep))throw new Error('Test fixture must be owned by this project');libraryRoot=fixtureRoot;}
+  library = new Library(libraryRoot);
+  backupManager=new BackupManager(dataRoot);
+  thumbnailCache=new ThumbnailCache(path.join(dataRoot,'cache','thumbnails'));
+  seedLibrary(library, projectRoot);
+  library.clearMetadataHistory();
+  captureService=new CaptureService(dataRoot,()=>library,{screenshot:url=>captureWebPage(url,{BrowserWindow,session})});
+  pluginManager=new PluginManager(projectRoot,()=>library);
+  localAPI=new LocalAPI(dataRoot,()=>library,captureService,async result=>{await analyzeImported(result);notifyChanged();});
+  if(localAPI.enabled)try{await localAPI.start();}catch(error){apiError=String(error.message);}
+  registerProtocols(); registerIPC();
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    const url = new URL(details.url);
+    const localScheme = ['app-ui:', 'media:', 'thumb:', 'preview:', 'devtools:','blob:','data:'].includes(url.protocol);
+    const builtInPdf = url.protocol === 'chrome-extension:' && url.hostname === 'mhjfbmdgcfjbbpaeojofohoefgiehjai';
+    const builtInResources = url.protocol === 'chrome:' && url.hostname === 'resources';
+    callback({ cancel: !localScheme && !builtInPdf && !builtInResources });
+  });
+  createWindow();createMenu();
+}).catch(error => { fs.writeFileSync(path.join(dataRoot, 'startup-error.log'), error.stack || String(error)); app.quit(); });
+app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => {localAPI?.stop(true).catch(()=>{});library?.close();});

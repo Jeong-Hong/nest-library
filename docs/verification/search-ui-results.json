@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "advanced resolution/date/tag filters compose and reset",
+      "passed": true
+    },
+    {
+      "name": "smart folder editing and nested rules persist",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Nest Library Collector",
+  "version": "0.1.0",
+  "minimum_chrome_version": "123",
+  "description": "웹 북마크, 이미지와 화면을 독립 Nest Library에 저장합니다.",
+  "permissions": ["activeTab", "contextMenus", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_title": "Nest Library에 저장", "default_popup": "popup.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:*; base-uri 'none'"
+  }
+}

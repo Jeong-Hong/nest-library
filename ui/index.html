@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: thumb: preview: data: blob:; media-src 'self' media: thumb: blob:; frame-src media:; object-src 'none'; font-src 'self' media:; connect-src 'self' media: blob: data:; base-uri 'none'; form-action 'none'">
+  <title>Nest Library</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <aside class="sidebar" aria-label="라이브러리 탐색">
+      <div class="brand"><span class="brand-mark">N</span><div><strong>Nest Library</strong><small>나의 크리에이티브 서랍</small></div></div>
+      <button id="import-button" class="primary import-button"><span class="icon" data-icon="plus"></span>파일 가져오기<span class="key-hint">Ctrl I</span></button>
+      <button id="import-folder-button" class="quiet-button import-folder-button" title="폴더와 하위 파일을 독립 라이브러리에 복사"><span data-icon="folder"></span>폴더 가져오기<span class="folder-import-hint">하위 폴더 포함</span></button>
+      <div class="collection-actions"><button id="capture-button" class="quiet-button" title="주소 또는 텍스트 수집"><span data-icon="capture"></span>웹 수집</button><button id="paste-button" class="quiet-button" title="클립보드 가져오기 (Ctrl+Shift+V)"><span data-icon="paste"></span>붙여넣기</button></div>
+      <nav id="section-nav" class="section-nav"></nav>
+      <div class="sidebar-section-heading"><span>폴더</span><button id="add-folder-button" class="icon-button" title="폴더 만들기" aria-label="폴더 만들기"><span data-icon="plus"></span></button></div>
+      <div id="folder-nav" class="folder-nav"></div>
+      <div class="sidebar-section-heading"><span>스마트 폴더</span><button id="add-smart-button" class="icon-button" title="스마트 폴더 만들기" aria-label="스마트 폴더 만들기"><span data-icon="plus"></span></button></div>
+      <div id="smart-nav" class="smart-nav"></div>
+      <div class="sidebar-section-heading tags-heading"><span>태그</span><div class="sidebar-heading-actions"><button id="manage-tags-button" class="icon-button" title="태그와 그룹 관리" aria-label="태그와 그룹 관리"><span data-icon="settings"></span></button><button id="clear-tag-button" class="icon-button" title="태그 필터 해제" aria-label="태그 필터 해제"><span data-icon="close"></span></button></div></div>
+      <div id="tag-nav" class="tag-nav"></div>
+      <div class="sidebar-footer"><span class="library-dot"></span><div><strong>개인 라이브러리</strong><small id="library-path" title=""></small></div><button id="plugins-button" class="icon-button" title="Nest 플러그인 명령" aria-label="Nest 플러그인 명령"><span data-icon="plugin"></span></button><button id="library-tools-button" class="icon-button" title="라이브러리 관리 · 백업 · 테마" aria-label="라이브러리 관리"><span data-icon="settings"></span></button><button id="library-info-button" class="icon-button" title="라이브러리 정보" aria-label="라이브러리 정보"><span data-icon="info"></span></button></div>
+    </aside>
+    <main class="workspace">
+      <header class="workspace-heading"><div><div id="breadcrumb" class="breadcrumb">라이브러리</div><h1 id="view-title">모든 파일 <span id="view-count"></span></h1></div><div class="heading-actions"><div class="history-actions"><button id="undo-button" class="icon-button" title="메타데이터 실행 취소 (Ctrl+Z)" aria-label="메타데이터 실행 취소" disabled><span data-icon="undo"></span></button><button id="redo-button" class="icon-button" title="메타데이터 다시 실행 (Ctrl+Shift+Z)" aria-label="메타데이터 다시 실행" disabled><span data-icon="redo"></span></button></div><button id="similar-button" class="quiet-button" title="비슷한 이미지와 중복 파일 검토"><span data-icon="similar"></span><span>유사 · 중복</span></button><button id="integration-button" class="icon-button" title="브라우저 확장 · 로컬 API 연동" aria-label="브라우저 확장 · 로컬 API 연동"><span data-icon="link"></span></button><button id="export-button" class="quiet-button" title="라이브러리 메타데이터 내보내기"><span data-icon="export"></span><span>내보내기</span></button><button id="inspector-toggle" class="icon-button" title="정보 패널 표시/숨기기" aria-label="정보 패널 표시/숨기기" aria-pressed="true"><span data-icon="panel"></span></button></div></header>
+      <div class="toolbar">
+        <label class="search-box"><span data-icon="search"></span><input id="search-input" type="search" placeholder="이름, 태그, 메모 검색" autocomplete="off" aria-label="파일 검색"><kbd>Ctrl F</kbd></label>
+        <button id="filter-button" class="quiet-button" aria-expanded="false"><span data-icon="filter"></span>필터<span id="filter-count" class="badge hidden"></span></button>
+        <div class="toolbar-divider"></div>
+        <label class="sort-control"><span data-icon="sort"></span><select id="sort-select" aria-label="정렬"><option value="addedAt:desc">최근 추가순</option><option value="addedAt:asc">오래된 추가순</option><option value="name:asc">이름순</option><option value="name:desc">이름 역순</option><option value="size:desc">큰 파일순</option><option value="size:asc">작은 파일순</option><option value="rating:desc">높은 별점순</option><option value="modifiedAt:desc">최근 수정순</option></select></label>
+        <div class="layout-control" role="group" aria-label="보기 방식"><button id="layout-grid" data-layout="grid" class="icon-button active" aria-label="격자 보기" title="격자 보기"><span data-icon="grid"></span></button><button id="layout-waterfall" data-layout="waterfall" class="icon-button" aria-label="워터폴 보기" title="워터폴 보기"><span data-icon="waterfall"></span></button><button id="layout-list" data-layout="list" class="icon-button" aria-label="목록 보기" title="목록 보기"><span data-icon="list"></span></button></div>
+      </div>
+      <div id="filter-panel" class="filter-panel hidden"><label>파일 종류<select id="filter-kind"><option value="">모든 종류</option><option value="image">이미지</option><option value="video">동영상</option><option value="audio">오디오</option><option value="document">문서</option><option value="design">디자인 파일</option><option value="font">폰트</option><option value="model">3D 모델</option><option value="other">기타</option></select></label><label>확장자<input id="filter-ext" placeholder="예: png" autocomplete="off"></label><label>최소 별점<select id="filter-rating"><option value="">모든 별점</option><option value="1">★ 이상</option><option value="2">★★ 이상</option><option value="3">★★★ 이상</option><option value="4">★★★★ 이상</option><option value="5">★★★★★</option></select></label><button id="reset-filters" class="quiet-button">초기화</button>
+        <details id="advanced-filters" class="advanced-filters"><summary>고급 필터<span id="advanced-filter-count" class="badge hidden"></span><span data-icon="chevron-down"></span></summary><div class="advanced-filter-grid">
+          <label>추가한 날짜<div class="filter-range"><input id="filter-added-after" type="date" aria-label="추가한 날짜 시작"><span>~</span><input id="filter-added-before" type="date" aria-label="추가한 날짜 끝"></div></label>
+          <label>수정한 날짜<div class="filter-range"><input id="filter-modified-after" type="date" aria-label="수정한 날짜 시작"><span>~</span><input id="filter-modified-before" type="date" aria-label="수정한 날짜 끝"></div></label>
+          <label>파일 크기<div class="filter-range size-range"><input id="filter-min-size" type="number" min="0" step="any" placeholder="최소" aria-label="최소 파일 크기"><span>~</span><input id="filter-max-size" type="number" min="0" step="any" placeholder="최대" aria-label="최대 파일 크기"><select id="filter-size-unit" aria-label="파일 크기 단위"><option value="B">B</option><option value="KB">KB</option><option value="MB" selected>MB</option><option value="GB">GB</option></select></div></label>
+          <label>가로 해상도 · px<div class="filter-range"><input id="filter-min-width" type="number" min="0" step="1" placeholder="최소" aria-label="최소 가로 해상도"><span>~</span><input id="filter-max-width" type="number" min="0" step="1" placeholder="최대" aria-label="최대 가로 해상도"></div></label>
+          <label>세로 해상도 · px<div class="filter-range"><input id="filter-min-height" type="number" min="0" step="1" placeholder="최소" aria-label="최소 세로 해상도"><span>~</span><input id="filter-max-height" type="number" min="0" step="1" placeholder="최대" aria-label="최대 세로 해상도"></div></label>
+          <label>가로 ÷ 세로 비율<div class="filter-range"><input id="filter-min-aspect" type="number" min="0" step="0.01" placeholder="최소 · 예: 1" aria-label="최소 화면 비율"><span>~</span><input id="filter-max-aspect" type="number" min="0" step="0.01" placeholder="최대 · 예: 1.78" aria-label="최대 화면 비율"></div></label>
+          <div class="advanced-color-filter"><label class="color-enable-label"><input id="filter-color-enable" type="checkbox">대표 색상으로 찾기</label><div class="filter-color-inputs"><input id="filter-color" type="color" value="#9688c6" aria-label="찾을 대표 색상" disabled><label>허용 차이<input id="filter-color-tolerance" type="number" value="64" min="0" max="442" step="1" aria-label="색상 허용 차이" disabled></label></div><small>0은 같은 색 · 값이 클수록 넓게 검색</small></div>
+          <label>포함할 태그<input id="filter-include-tags" placeholder="쉼표로 구분" autocomplete="off"><select id="filter-tags-match" aria-label="태그 포함 조건"><option value="all">모든 태그 포함</option><option value="any">하나 이상의 태그 포함</option></select></label>
+          <label>제외할 태그<input id="filter-exclude-tags" placeholder="쉼표로 구분" autocomplete="off"></label>
+          <label>포함할 폴더<select id="filter-include-folders" multiple aria-label="포함할 폴더"></select><select id="filter-folders-match" aria-label="폴더 포함 조건"><option value="any">하나 이상의 폴더 소속</option><option value="all">모든 폴더 소속</option></select></label>
+          <label>제외할 폴더<select id="filter-exclude-folders" multiple aria-label="제외할 폴더"></select><small>Ctrl로 여러 폴더 선택 · 하위 폴더 포함</small></label>
+        </div></details>
+      </div>
+      <div id="active-filter-bar" class="active-filter-bar hidden"></div>
+      <div id="content-area" class="content-area">
+        <div id="drop-overlay" class="drop-overlay hidden"><div><span data-icon="import"></span><strong>여기에 파일을 놓으세요</strong><p>원본은 그대로 보존하고 독립 라이브러리에 복사합니다</p></div></div>
+        <div id="items-grid" class="items-grid" role="listbox" aria-label="라이브러리 파일" aria-multiselectable="true"></div>
+        <div id="empty-state" class="empty-state hidden"><div class="empty-illustration"><span data-icon="layers"></span><i></i><b></b></div><h2 id="empty-title">아이디어가 머무는 곳</h2><p id="empty-description">이미지, 동영상, 오디오와 문서를 가져와<br>폴더와 태그로 나만의 컬렉션을 만들어 보세요.</p><button id="empty-import-button" class="primary"><span data-icon="plus"></span>첫 파일 가져오기</button></div>
+        <div id="loading" class="loading hidden"><span class="spinner"></span><span id="loading-text">라이브러리를 읽는 중</span></div>
+      </div>
+      <footer class="statusbar"><div><span id="status-count">0개 파일</span><span id="selection-count"></span><span id="status-size"></span><span id="history-status" class="hidden"></span></div><div id="page-controls" class="page-controls hidden"><button id="page-prev" class="icon-button" aria-label="이전 페이지" title="이전 페이지"><span data-icon="chevron-left"></span></button><span id="page-status"></span><button id="page-next" class="icon-button" aria-label="다음 페이지" title="다음 페이지"><span data-icon="chevron-right"></span></button></div><div class="size-control"><span data-icon="image"></span><input id="thumbnail-size" type="range" min="110" max="300" step="10" value="190" aria-label="썸네일 크기"><span data-icon="image"></span></div></footer>
+    </main>
+    <aside id="inspector" class="inspector" aria-label="선택한 파일 정보"><div class="inspector-heading"><span>파일 정보</span><button id="inspector-close" class="icon-button" title="정보 패널 닫기" aria-label="정보 패널 닫기"><span data-icon="close"></span></button></div><div id="inspector-content" class="inspector-content"></div></aside>
+  </div>
+  <div id="context-menu" class="context-menu hidden" role="menu"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <dialog id="form-dialog" class="form-dialog"><form id="dialog-form"><div class="dialog-heading"><h2 id="dialog-title"></h2><button type="button" id="dialog-close" class="icon-button" aria-label="닫기"><span data-icon="close"></span></button></div><div id="dialog-body"></div><div class="dialog-actions"><button type="button" id="dialog-cancel" class="quiet-button">취소</button><button type="submit" id="dialog-submit" class="primary">만들기</button></div></form></dialog>
+  <dialog id="preview-dialog" class="preview-dialog"><div class="preview-heading"><div><strong id="preview-name"></strong><span id="preview-details"></span></div><div><button id="preview-open" class="quiet-button"><span data-icon="external"></span>기본 앱에서 열기</button><button id="preview-close" class="icon-button" aria-label="미리보기 닫기" title="닫기 (Esc)"><span data-icon="close"></span></button></div></div><div id="preview-content" class="preview-content"></div><button id="preview-prev" class="preview-arrow prev" aria-label="이전 파일"><span data-icon="chevron-left"></span></button><button id="preview-next" class="preview-arrow next" aria-label="다음 파일"><span data-icon="chevron-right"></span></button><div class="preview-footer"><span id="preview-position"></span><span>← → 이동 · Space / Esc 닫기</span></div></dialog>
+  <script src="app.js"></script>
+</body>
+</html>

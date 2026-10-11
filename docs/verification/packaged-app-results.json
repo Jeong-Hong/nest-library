@@ -1,0 +1,136 @@
+{
+  "passed": true,
+  "verifiedAt": "2026-10-11T12:52:48.153Z",
+  "info": {
+    "root": "D:\\Projects\\EagleReplica\\work\\ui-tests\\packaged-1791723166711\\library",
+    "version": "0.2.0",
+    "testMode": true,
+    "searchIndex": {
+      "available": null,
+      "ready": false,
+      "error": null
+    },
+    "thumbnails": {
+      "active": 0,
+      "queued": 0,
+      "maxActive": 0,
+      "jobs": 0,
+      "memoryHits": 0,
+      "diskHits": 0,
+      "memoryEntries": 0
+    }
+  },
+  "preferences": {
+    "sandbox": true,
+    "nodeIntegration": false,
+    "contextIsolation": true
+  },
+  "sourceFilesVerified": 26,
+  "manifest": [
+    {
+      "path": "src/backup.cjs",
+      "sha256": "db1cdbaffd63905978d26070d1bf498ce14a28798f6bc93a3e48fef878e1706e"
+    },
+    {
+      "path": "src/capture.cjs",
+      "sha256": "35fb3fe3105ce4a11096f62531fb326edd94164dd0b3de29c9484a095e09cfcf"
+    },
+    {
+      "path": "src/folder-import.cjs",
+      "sha256": "b5ec7d2b9a161a42d5eadf1f285b77c17ad32b5ec672590100e6cdd769850c58"
+    },
+    {
+      "path": "src/local-api.cjs",
+      "sha256": "26dc87d9672d22f53a40e2202504667ba774a64c38523055774363f7a78d1c22"
+    },
+    {
+      "path": "src/main.cjs",
+      "sha256": "f462fae8f60f955982fd4184063be0e77488f5c7b2163c9b79eeb7430f94725c"
+    },
+    {
+      "path": "src/media.cjs",
+      "sha256": "be22dae50c26d07b630d955180d75b683cca199f3843f605fff411db05ffef76"
+    },
+    {
+      "path": "src/plugins.cjs",
+      "sha256": "c14101e58e6fe853b151d7f6598ff68c51ba12461b24130823a21c10907a78b5"
+    },
+    {
+      "path": "src/preload.cjs",
+      "sha256": "7bb178ea785ee3cc4b9e05cad544f0fdfa11126c545b70646ba310dc5af9673e"
+    },
+    {
+      "path": "src/search-index.cjs",
+      "sha256": "7a9bd9213e9d0700635d92b8885df85fa420d16051661bcf48ade701676fff0a"
+    },
+    {
+      "path": "src/seed.cjs",
+      "sha256": "1174b7dae69255f4f8d6e308852c9fa1be818f007b68c36dce20dee560883efd"
+    },
+    {
+      "path": "src/store.cjs",
+      "sha256": "a98a73040854d2cc7a5e5e0b0e99a8f48257e6a11e2f56aef6749ed002c7d4d6"
+    },
+    {
+      "path": "src/thumb-cache.cjs",
+      "sha256": "c46a4445d73a40f0f79a7e4326d271dd7c53c88961e7b261ac4cf4396cf44bcd"
+    },
+    {
+      "path": "src/web-capture.cjs",
+      "sha256": "aa914da8fbcf7fb54970e94191af43d778abc09b2438553f85b1c9e83d607461"
+    },
+    {
+      "path": "ui/app.css",
+      "sha256": "3fb4b53153b16dee079227548591d30745a2dad98cb2d1eff35ff5c7ae2a3434"
+    },
+    {
+      "path": "ui/app.js",
+      "sha256": "8fb810c42c663612d9efe03ed20961657e62a7d8dc07ad70f2c2008d1039fc76"
+    },
+    {
+      "path": "ui/index.html",
+      "sha256": "cd3df98f229b5192fb8035d967a8d039156c9ba0be31f7127b43f793db3ebd3b"
+    },
+    {
+      "path": "ui/preview3d.js",
+      "sha256": "416edb36f3101e1e2fbcdd39ada70bcaecba989b7472538c5cbfc06e6499d599"
+    },
+    {
+      "path": "ui/vendor/BufferGeometryUtils.js",
+      "sha256": "6d4f4f989a5f7e810522aaa36292205e3674878eed9810563417bd13ab9ba4f2"
+    },
+    {
+      "path": "ui/vendor/GLTFLoader.js",
+      "sha256": "ea6945bc119f46237fab6a9228c3566fe66fff200512b3b96b1a6a32e89cb706"
+    },
+    {
+      "path": "ui/vendor/OBJLoader.js",
+      "sha256": "fe5f24328dd6fe4d4934c88423a991229fbde484e40f516e2fdeda1b0265d3d5"
+    },
+    {
+      "path": "ui/vendor/OrbitControls.js",
+      "sha256": "30386f7141d5ce5d5e0a3ab643e4eb16265f4564466108105ce449857f62fdda"
+    },
+    {
+      "path": "ui/vendor/SkeletonUtils.js",
+      "sha256": "eedd768765d6553f8082953ab3882e2c86dacc2eb7d180a312d1d52e86bb35c5"
+    },
+    {
+      "path": "ui/vendor/STLLoader.js",
+      "sha256": "661fdded4c418b732663f0460a4dd2f189d054f783e0c071e4f4612aa086ee21"
+    },
+    {
+      "path": "ui/vendor/THREE-LICENSE.txt",
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+    },
+    {
+      "path": "ui/vendor/three.core.js",
+      "sha256": "9edde002b066a9a05676a6127f67735b62baf399bdea529f2f7e31657da769e6"
+    },
+    {
+      "path": "ui/vendor/three.module.js",
+      "sha256": "9052042d676cb0fdc1ddfefe193053f34b7ac0513a616fdac4535d49987812ea"
+    }
+  ],
+  "errors": []
+}

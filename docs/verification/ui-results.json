@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "run": "run-1791722892761",
+  "results": [
+    {
+      "name": "isolated startup and loaded original samples",
+      "passed": true
+    },
+    {
+      "name": "explicit metadata save persists name, tags, notes and rating",
+      "passed": true
+    },
+    {
+      "name": "search, exclusion and file filters",
+      "passed": true
+    },
+    {
+      "name": "folder creation and assignment",
+      "passed": true
+    },
+    {
+      "name": "smart folder AND rules",
+      "passed": true
+    },
+    {
+      "name": "image preview and keyboard controls",
+      "passed": true
+    },
+    {
+      "name": "soft trash and restore preserve copied file",
+      "passed": true
+    },
+    {
+      "name": "multiple selection and batch tag addition",
+      "passed": true
+    },
+    {
+      "name": "real file import and duplicate rejection preserve source",
+      "passed": true
+    },
+    {
+      "name": "settings and metadata export stay inside test project",
+      "passed": true
+    },
+    {
+      "name": "restart restores data and view settings",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "fixtureUnchanged": true
+}

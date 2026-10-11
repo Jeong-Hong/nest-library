@@ -1,0 +1,87 @@
+{
+  "startedAt": "2026-10-11T12:53:05.727Z",
+  "status": "blocked",
+  "checks": [
+    {
+      "name": "MV3 worker loaded from unpacked extension",
+      "passed": true
+    },
+    {
+      "name": "Extension own storage + Bearer API status request",
+      "passed": true
+    },
+    {
+      "name": "Real worker bookmark → authenticated LocalAPI → owned Library",
+      "passed": true
+    },
+    {
+      "name": "Actual browser capture POST carries the extension origin and matching CORS response",
+      "passed": true
+    },
+    {
+      "name": "LocalAPI CORS preflight echoes the actual extension origin",
+      "passed": true,
+      "detail": "Explicit loopback OPTIONS; actual browser request origin is recorded separately"
+    }
+  ],
+  "project": "D:\\Projects\\EagleReplica",
+  "browser": {
+    "name": "Edge",
+    "executablePath": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "version": "155.0.4283.45"
+  },
+  "constraints": {
+    "ownProfile": true,
+    "personalProfilesRead": false,
+    "browserInstalledOrDownloaded": false,
+    "headless": true,
+    "processWindowsHide": true
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/status",
+      "origin": null,
+      "status": 200,
+      "allowOrigin": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/status",
+      "origin": null,
+      "status": 200,
+      "allowOrigin": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/capture",
+      "origin": "chrome-extension://elbkhikiniboelopbepnjnigcfhpjhnb",
+      "status": 200,
+      "allowOrigin": "chrome-extension://elbkhikiniboelopbepnjnigcfhpjhnb"
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/api/capture",
+      "origin": "chrome-extension://elbkhikiniboelopbepnjnigcfhpjhnb",
+      "status": 204,
+      "allowOrigin": "chrome-extension://elbkhikiniboelopbepnjnigcfhpjhnb"
+    },
+    {
+      "method": "GET",
+      "path": "/api/status",
+      "origin": null,
+      "status": 200,
+      "allowOrigin": null
+    }
+  ],
+  "profile": "D:\\Projects\\EagleReplica\\work\\test-fixtures\\extension-live-2aQaqp\\browser-profile",
+  "extensionManifestSha256": "ef2c3d741df4a719c0cb77437123c43aa3ca98814600c8e84e0c28dcb121756c",
+  "extensionId": "elbkhikiniboelopbepnjnigcfhpjhnb",
+  "actionPopupOpenedByAPI": true,
+  "blocked": {
+    "phase": "visible-activeTab",
+    "reason": "worker.evaluate: Error: Either the '<all_urls>' or 'activeTab' permission is required."
+  },
+  "profileRemoved": true,
+  "finishedAt": "2026-10-11T12:53:06.364Z"
+}

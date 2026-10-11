@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "web bookmark and separate sandbox page screenshot preserve their source URLs",
+      "passed": true
+    },
+    {
+      "name": "clipboard command imports a PNG and URL using mocked reads without changing the system clipboard",
+      "passed": true
+    },
+    {
+      "name": "similarity detects independently encoded image variants and preserves files during soft trash",
+      "passed": true
+    },
+    {
+      "name": "loopback API UI starts, refreshes imported data in the app, and stops",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

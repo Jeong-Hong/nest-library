@@ -1,0 +1,28 @@
+# Dependencies and generated desktop/runtime packages
+node_modules/
+runtime/
+desktop-*/
+dist/
+build/
+coverage/
+
+# Application libraries, profiles, test fixtures, caches, and backups
+data/
+work/
+*.library/
+*.log
+
+# Analysis source extracts are not application source
+analysis/raw/
+analysis/evidence/
+
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+.npmrc
+api-config.json
+*.pem
+*.key
+*.pfx
+*.p12

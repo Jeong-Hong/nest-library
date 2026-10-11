@@ -1,0 +1,106 @@
+{
+  "verifiedAt": "2026-10-11T12:53:30.845Z",
+  "passed": true,
+  "unitTests": 97,
+  "performanceTests": 1,
+  "suites": [
+    {
+      "name": "unit",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 97,
+      "skipped": 1,
+      "elapsedMs": 1619
+    },
+    {
+      "name": "performance",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 1,
+      "skipped": 0,
+      "elapsedMs": 3869,
+      "cases": 1
+    },
+    {
+      "name": "ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 71664,
+      "cases": 11
+    },
+    {
+      "name": "media",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 18889,
+      "cases": 3
+    },
+    {
+      "name": "extended-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 62295,
+      "cases": 4
+    },
+    {
+      "name": "search-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 29998,
+      "cases": 2
+    },
+    {
+      "name": "special-media",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 30968,
+      "cases": 7
+    },
+    {
+      "name": "library-tools",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 16294,
+      "cases": 3
+    },
+    {
+      "name": "large-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 3770,
+      "cases": 1
+    },
+    {
+      "name": "capture-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 13843,
+      "cases": 4
+    },
+    {
+      "name": "editing-ui",
+      "passed": true,
+      "exitCode": 0,
+      "tests": 0,
+      "skipped": 0,
+      "elapsedMs": 70603,
+      "cases": 6
+    }
+  ]
+}

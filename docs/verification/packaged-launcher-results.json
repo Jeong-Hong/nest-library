@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "verifiedAt": "2026-10-11T12:53:54.877Z",
+  "actualCmdLauncher": true,
+  "nativeWindowsArguments": true,
+  "title": "Nest Library",
+  "url": "app-ui://nest/index.html",
+  "info": {
+    "root": "D:\\Projects\\EagleReplica\\data\\library",
+    "version": "0.2.0",
+    "testMode": false,
+    "searchIndex": {
+      "available": null,
+      "ready": false,
+      "error": null
+    },
+    "thumbnails": {
+      "active": 0,
+      "queued": 0,
+      "maxActive": 0,
+      "jobs": 0,
+      "memoryHits": 0,
+      "diskHits": 0,
+      "memoryEntries": 0
+    }
+  },
+  "cards": 12,
+  "requireType": "undefined"
+}

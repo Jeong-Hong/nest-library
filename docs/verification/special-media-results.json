@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "decoded PNG has accurate dimensions, color, transparency and visual hash",
+      "passed": true
+    },
+    {
+      "name": "PSD composite is rendered through independent decoder",
+      "passed": true
+    },
+    {
+      "name": "font loads with editable text and controlled sample size",
+      "passed": true
+    },
+    {
+      "name": "3D OBJ shows an interactive WebGL canvas",
+      "passed": true
+    },
+    {
+      "name": "3D STL decodes independent triangle geometry",
+      "passed": true
+    },
+    {
+      "name": "3D GLB decodes independent triangle geometry",
+      "passed": true
+    },
+    {
+      "name": "video decoder reads a generated WebM without original assets",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

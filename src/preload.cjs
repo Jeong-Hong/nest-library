@@ -1,0 +1,13 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const call = (method, ...args) => ipcRenderer.invoke(`nest:${method}`, ...args);
+const api = {};
+for (const method of ['snapshot', 'query', 'createFolder', 'updateFolder', 'deleteFolder', 'createTagGroup', 'updateTagGroup', 'deleteTagGroup', 'renameTag', 'mergeTags', 'removeTags', 'createSmartFolder', 'updateSmartFolder', 'deleteSmartFolder', 'updateItems', 'trashItems', 'restoreItems', 'setSettings', 'info', 'importFiles', 'reveal', 'openExternal', 'exportMetadata']) api[method] = (...args) => call(method, ...args);
+api.importDropped = files => call('importDropped', Array.from(files, file => webUtils.getPathForFile(file)).filter(Boolean));
+api.mediaUrl = id => `media://library/${encodeURIComponent(id)}`;
+api.thumbUrl = id => `thumb://library/${encodeURIComponent(id)}`;
+api.previewUrl = id => `preview://library/${encodeURIComponent(id)}`;
+api.inspectMedia = id => call('inspectMedia', id);
+api.recordMediaInfo = (id, value) => call('recordMediaInfo', id, value);
+for(const name of ['queryPage','setFolderItemOrder','listBackups','createBackup','restoreBackup','capture','pasteClipboard','findSimilar','findExactDuplicates','apiInfo','startAPI','stopAPI','copyAPIToken','getHistoryInfo','undoMetadata','redoMetadata','setAnnotations','listPlugins','runPlugin','importFolder'])api[name]=(...args)=>call(name,...args);
+for(const [name,channel] of [['onChanged','nest:changed'],['onCommand','nest:command']])api[name]=callback=>{if(typeof callback!=='function')throw new TypeError('Callback required');const listener=(_event,value)=>callback(value);ipcRenderer.on(channel,listener);return ()=>ipcRenderer.removeListener(channel,listener);};
+contextBridge.exposeInMainWorld('library', Object.freeze(api));

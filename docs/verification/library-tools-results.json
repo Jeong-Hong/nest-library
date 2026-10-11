@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "backup/restore UI preserves current library and activates a separate verified copy",
+      "passed": true
+    },
+    {
+      "name": "restored library remains selected after an actual restart",
+      "passed": true
+    },
+    {
+      "name": "large result set limits DOM cards to 200 and pages through every imported item",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

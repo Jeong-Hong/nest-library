@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nest Collector 연결 설정</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="shared.js" defer></script>
+  <script src="options.js" defer></script>
+</head>
+<body class="options">
+  <main class="settings-card">
+    <header><div class="mark" aria-hidden="true">N</div><div><strong>Nest Collector</strong><span class="eyebrow">앱과 연결하기</span></div></header>
+    <h1>자료를 내 라이브러리로</h1>
+    <p class="intro">Nest Library에서 로컬 API를 켠 다음, 연결 화면에 표시되는 주소와 토큰을 입력하세요.</p>
+    <form id="connection-form">
+      <label for="base-url">앱 연결 주소</label>
+      <input id="base-url" type="url" required value="http://127.0.0.1:41597" autocomplete="off" spellcheck="false">
+      <p class="hint">이 PC의 127.0.0.1 주소만 연결할 수 있습니다.</p>
+      <label for="token">연결 토큰</label>
+      <input id="token" type="password" required maxlength="514" autocomplete="off" spellcheck="false" placeholder="앱에서 복사한 토큰">
+      <p class="hint">토큰은 이 확장의 로컬 저장소에 저장합니다. 웹 페이지와 동기화 저장소로 보내지 않습니다.</p>
+      <div class="form-actions"><button id="save" type="submit">설정 저장</button><button id="check" type="button" class="secondary">연결 확인</button><button id="clear" type="button" class="quiet">연결 설정 삭제</button></div>
+    </form>
+    <p id="settings-status" class="status" role="status" aria-live="polite"></p>
+    <div class="info-card"><strong>캡처 방식</strong><p>현재 화면 PNG는 브라우저에 보이는 로그인 상태를 그대로 이미지로 저장합니다. 페이지 전체 캡처와 이미지 URL 다운로드는 앱의 별도 세션을 사용하므로 로그인·쿠키가 필요한 자료는 결과가 다를 수 있습니다.</p></div>
+  </main>
+</body>
+</html>
