@@ -8,6 +8,7 @@ for(const name of ['captureJobs','captureEnqueue','captureRetry','captureCancel'
 api.mediaUrl = id => `media://library/${encodeURIComponent(id)}`;
 api.thumbUrl = id => `thumb://library/${encodeURIComponent(id)}`;
 api.previewUrl = id => `preview://library/${encodeURIComponent(id)}`;
+for(const name of ['imageDetails','reanalyseImages'])api[name]=(...args)=>call(name,...args);
 api.inspectMedia = id => call('inspectMedia', id);
 api.recordMediaInfo = (id, value) => call('recordMediaInfo', id, value);
 for(const name of ['queryPage','catalog','queryIds','getItems','updateSelection','analysisStatus','pauseAnalysis','setFolderItemOrder','listBackups','createBackup','restoreBackup','capture','pasteClipboard','findSimilar','findExactDuplicates','apiInfo','startAPI','stopAPI','copyAPIToken','getHistoryInfo','undoMetadata','redoMetadata','setAnnotations','listPlugins','runPlugin','importFolder','aiStatus','aiConfigure','aiCheck','aiStart','aiCancel','aiSearch','aiRelease'])api[name]=(...args)=>call(name,...args);

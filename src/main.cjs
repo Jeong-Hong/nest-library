@@ -18,6 +18,8 @@ const { readClipboardCapture } = require('./clipboard.cjs');
 const { WorkerPool } = require('./worker-pool.cjs');
 const { AnalysisQueue } = require('./analysis-queue.cjs');
 const { CaptureQueue } = require('./capture-queue.cjs');
+const {ImagePreviewCache}=require('./image-preview-cache.cjs');
+const {SPECIAL,isImageItem}=require('./image-formats.cjs');
 
 const codeRoot = path.resolve(__dirname, '..');
 const identity = JSON.parse(fs.readFileSync(path.join(codeRoot, '.project-identity.json'), 'utf8'));
@@ -52,12 +54,12 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'thumb', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'preview', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
-let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, backgroundPool, analysisQueue,captureQueue;
+let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, backgroundPool, analysisQueue,captureQueue,imagePreviewCache;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 const uiRoot = path.join(codeRoot, 'ui');
 const pdfViewerOrigin = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: thumb: preview: data: blob:; media-src media: blob:; font-src 'self' media:; frame-src media:; connect-src 'self' media: blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'";
-const uiFiles = new Set(['index.html','app.css','app.js','ai-ui.js','ai.css','virtual-layout.js','marquee.js','capture-queue-ui.js','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
+const uiFiles = new Set(['index.html','app.css','app.js','ai-ui.js','ai.css','virtual-layout.js','marquee.js','capture-queue-ui.js','image-ui.js','image-ui.css','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 function mediaFile(id) {
@@ -122,10 +124,10 @@ function registerProtocols() {
       if (url.hostname !== 'library') return new Response('Not found', { status: 404 });
       const { item, file, stat } = mediaFile(decodeURIComponent(url.pathname.slice(1)));
 
-      if (!['image', 'video', 'document'].includes(item.kind) && item.ext !== 'psd') return placeholder(item);
+      if (!['video', 'document'].includes(item.kind) && !isImageItem(item)) return placeholder(item);
       const buffer = await thumbnailCache.get(item.sha256+':'+item.ext, async () => {
         let image;
-        if (item.kind === 'image' || item.ext === 'psd') return Buffer.from(await backgroundPool.run('thumbnail',{root:library.root,itemId:item.id},10));
+        if (isImageItem(item)) return Buffer.from(await backgroundPool.run('thumbnail',{root:library.root,itemId:item.id},10));
         else try { image = await nativeImage.createThumbnailFromPath(file, { width: 640, height: 640 }); } catch { image = nativeImage.createFromPath(file); }
         if (!image || image.isEmpty()) return null;
         const size=image.getSize(),scale=Math.min(1,640/size.width,640/size.height);
@@ -136,14 +138,13 @@ function registerProtocols() {
     } catch { return new Response('Not found', { status: 404 }); }
   });
   protocol.handle('preview', async request => {
-    try { const url=new URL(request.url);if(url.hostname!=='library')throw new Error('Invalid origin');const {item,file}=mediaFile(decodeURIComponent(url.pathname.slice(1)));if(item.ext!=='psd')return new Response('Unsupported',{status:415});return new Response(Buffer.from(await backgroundPool.run('previewPSD',{root:library.root,itemId:item.id},10)),{headers:{'Content-Type':'image/png','Cache-Control':'no-store'}}); }
-    catch { return new Response('Preview unavailable',{status:422}); }
+    try {const url=new URL(request.url);if(url.hostname!=='library')throw Error('Invalid origin');const owner=library,{item}=mediaFile(decodeURIComponent(url.pathname.slice(1)));if(!isImageItem(item))return new Response('Unsupported',{status:415});const raw=url.searchParams.get('scene')||'0';if(!/^\d{1,3}$/.test(raw)||Number(raw)>255)throw Error('Invalid image layer');const scene=Number(raw),buffer=await imagePreviewCache.get(item.sha256+':'+item.ext,scene,()=>backgroundPool.run('previewImage',{root:owner.root,itemId:item.id,scene},10));return new Response(buffer,{headers:{'Content-Type':'image/png','Cache-Control':'no-store','Access-Control-Allow-Origin':'app-ui://nest','X-Content-Type-Options':'nosniff'}});}catch{return new Response('Preview unavailable',{status:422});}
   });
 }
 async function analyzeImported(result,target=library,{automaticAI=true}={}){
   library.refresh();if(result.added?.length)library.clearMetadataHistory();
   analysisQueue.enqueue(result.added||[],target,automaticAI);
-  if(automaticAI)aiService?.imported({added:(result.added||[]).filter(item=>item.kind!=='image'&&!['psd','wav'].includes(item.ext))},target);
+  if(automaticAI)aiService?.imported({added:(result.added||[]).filter(item=>!isImageItem(item)&&item.ext!=='wav')},target);
   return result;
 }
 async function prepareAIImage(item){return Buffer.from(await backgroundPool.run('aiImage',{root:library.root,itemId:item.id},10));}
@@ -206,7 +207,7 @@ function registerIPC() {
     aiService.guard();
     const result=await backgroundMutation('permanentlyDelete',{ids,dbFile:aiService.dbFile});
     for(const id of ids){aiService.autoQueue.delete(id);analysisQueue.pending.delete(library.root+':'+id);}
-    let cacheWarning;for(const identity of result.cacheIdentities)try{await thumbnailCache.remove(identity);}catch{cacheWarning='일부 썸네일 캐시를 정리하지 못했습니다. 자료와 벡터의 영구 삭제는 완료됐습니다.';}
+    let cacheWarning;for(const identity of result.cacheIdentities)try{await thumbnailCache.remove(identity);await imagePreviewCache.remove(identity);}catch{cacheWarning='일부 썸네일 캐시를 정리하지 못했습니다. 자료와 벡터의 영구 삭제는 완료됐습니다.';}
     notifyChanged('permanent-delete');return {deletedCount:result.deletedCount,cacheWarning};
   });
   handle('getHistoryInfo',()=>library.getHistoryInfo());
@@ -220,12 +221,12 @@ function registerIPC() {
   handle('captureCancel',id=>captureQueue.cancel(id));
   handle('pasteClipboard',async()=>analyzeImported(await captureService.capture(await readClipboardCapture(clipboard,nativeImage))));
   handle('findSimilar',async options=>{
-    const settings=options||{};if(settings.analyze){const pending=library.db.prepare("SELECT data FROM assets WHERE trashedAt IS NULL AND (kind='image' OR ext='psd') AND json_extract(data,'$.perceptualHash') IS NULL LIMIT 200").all().map(row=>JSON.parse(row.data));for(const item of pending){try{const metadata=await backgroundPool.run('inspect',{root:library.root,itemId:item.id},5);library.refresh();library.updateMediaMetadata(item.id,metadata);}catch{}}}
+    const settings=options||{};if(settings.analyze){const pending=library.db.prepare("SELECT data FROM assets WHERE trashedAt IS NULL AND (kind='image' OR ext IN ('psd','psb','heic','heif','tif','tiff','ai','eps','sketch','arw','cr2','cr3','nef','nrw','orf','raf','rw2','dng','pef','srw','sr2','srf','mos','kdc','dcr')) AND json_extract(data,'$.perceptualHash') IS NULL LIMIT 200").all().map(row=>JSON.parse(row.data));for(const item of pending){try{const metadata=await backgroundPool.run('inspect',{root:library.root,itemId:item.id},5);library.refresh();library.updateMediaMetadata(item.id,metadata);}catch{}}}
     return backgroundPool.run('similar',{root:library.root,options:settings},5);
   });
   handle('findExactDuplicates',()=>library.groupDuplicates().map(group=>group.filter(item=>!item.trashedAt)).filter(group=>group.length>1));
   handle('apiInfo',()=>({...localAPI.info(),...(apiError?{error:apiError}:{})}));
-  handle('startAPI',async()=>{apiError=null;return localAPI.start();});
+  handle('startAPI',async()=>{apiError=null;return localAPI.start(testMode?0:undefined);});
   handle('stopAPI',()=>localAPI.stop());
   handle('copyAPIToken',async()=>{await clipboard.writeText(localAPI.token);return true;});
   handle('listPlugins',()=>pluginManager.list());
@@ -254,6 +255,8 @@ function registerIPC() {
     library.close();library=restored;return {root:library.root,itemCount:library.count(),restored:true};
   });
   handle('inspectMedia', async id => { const {item,file}=mediaFile(id);const metadata=await backgroundPool.run('inspect',{root:library.root,itemId:item.id},10);library.refresh();if(Object.keys(metadata).length)library.updateMediaMetadata(id,metadata);return metadata; });
+  handle('imageDetails',async id=>{const owner=library;mediaFile(id);const result=await backgroundPool.run('imageDetails',{root:owner.root,itemId:id},10);if(owner!==library)throw Error('라이브러리가 변경됐습니다.');owner.refresh();owner.updateMediaMetadata(id,result.metadata);return result;});
+  handle('reanalyseImages',ids=>{if(!Array.isArray(ids)||ids.length<1||ids.length>1000)throw Error('1~1000개 이미지를 선택하세요.');const items=ids.map(id=>library.getItem(id));if(items.some(item=>!item||item.trashedAt||!isImageItem(item)))throw Error('현재 라이브러리의 이미지를 선택하세요.');for(const item of items)library.updateMediaMetadata(item.id,{analysisStatus:'pending',mediaError:null});analysisQueue.enqueue(items);notifyChanged('analysis');return {queued:items.length};});
   handle('recordMediaInfo', (id, values) => { mediaFile(id);const patch={};for(const key of ['width','height','duration','previewStatus'])if(Object.hasOwn(values||{},key))patch[key]=values[key];return library.updateMediaMetadata(id,patch); });
   handle('importFiles', async () => {
     const result = await dialog.showOpenDialog(win, { title: '자료 가져오기 — 원본 파일은 유지됩니다', defaultPath: path.join(projectRoot, 'samples'), properties: ['openFile', 'multiSelections'], filters: [{ name: '모든 파일', extensions: ['*'] }] });
@@ -295,6 +298,7 @@ app.whenReady().then(async () => {
   if(testMode&&process.env.NEST_TEST_LIBRARY){const fixtureRoot=path.resolve(process.env.NEST_TEST_LIBRARY);if(!fixtureRoot.startsWith(path.join(projectRoot,'work')+path.sep))throw new Error('Test fixture must be owned by this project');libraryRoot=fixtureRoot;}
   library = new Library(libraryRoot);
   backupManager=new BackupManager(dataRoot);
+  imagePreviewCache=new ImagePreviewCache(path.join(dataRoot,'cache','image-previews'));
   thumbnailCache=new ThumbnailCache(path.join(dataRoot,'cache','thumbnails'));
   backgroundPool=new WorkerPool({size:2});
   seedLibrary(library, projectRoot);
@@ -303,11 +307,11 @@ app.whenReady().then(async () => {
   pluginManager=new PluginManager(projectRoot,()=>library);
   aiService=new AIService(dataRoot,()=>library,{prepareImage:prepareAIImage,searcher:payload=>backgroundPool.run('vectorSearch',payload,20),onChanged:notifyChanged});
   let deletionRecoveryError;
-  try{aiService.guard();const recovered=await backgroundPool.run('permanentlyDelete',{root:library.root,dbFile:aiService.dbFile,recover:true},20);library.refresh();for(const identity of recovered.cacheIdentities)await thumbnailCache.remove(identity);}catch(error){deletionRecoveryError=error.message;}
+  try{aiService.guard();const recovered=await backgroundPool.run('permanentlyDelete',{root:library.root,dbFile:aiService.dbFile,recover:true},20);library.refresh();for(const identity of recovered.cacheIdentities){await thumbnailCache.remove(identity);await imagePreviewCache.remove(identity);}}catch(error){deletionRecoveryError=error.message;}
   analysisQueue=new AnalysisQueue(()=>library,backgroundPool,{onChanged:scheduleAnalysisChanged,onAnalyzed:(item,target)=>aiService.imported({added:[item]},target)});
   captureQueue=new CaptureQueue(dataRoot,()=>library,captureService,{onSaved:async result=>{await analyzeImported(result);notifyChanged();},processing:()=>({autoTag:aiService.config.autoTag,autoIndex:aiService.config.autoIndex,job:aiService.job?{action:aiService.job.action,total:aiService.job.total,done:aiService.job.completed,failed:aiService.job.failed}:null})});
   localAPI=new LocalAPI(dataRoot,()=>library,captureService,async result=>{await analyzeImported(result);notifyChanged();},captureQueue);
-  if(localAPI.enabled)try{await localAPI.start();}catch(error){apiError=String(error.message);}
+  if(localAPI.enabled)try{await localAPI.start(testMode?0:undefined);}catch(error){apiError=String(error.message);}
   registerProtocols(); registerIPC();
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {

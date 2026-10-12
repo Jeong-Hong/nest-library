@@ -869,11 +869,11 @@
         }
       ],
       "runtime_verified": false,
-      "replica_version": "0.1.0",
+      "replica_version": "0.6.0",
       "replica_notes": "RAW/PSD/3D/폰트 전문 미리보기 후속 작업. 가져오기와 기본 앱 열기만 일부 제공",
       "replica_validation": null,
-      "implementation_notes": "독립 PSD 8-bit RGB 합성 이미지, 폰트, 50 MiB 이하 OBJ/STL/내장 GLB. RAW/AI/EPS/Sketch/FIG/Blend/FBX/외부자료 GLTF 렌더러 없음",
-      "new_app_validation": "docs/VALIDATION.md"
+      "implementation_notes": "고해상도150MP/512MiB, PSD 8/16/32비트/CMYK·PSB/레이어, HEIC/RAW/AI/EPS/Sketch 저장 미리보기. 복잡한 효과/새 Sketch 페이지/FIG 미지원. 기존 폰트·OBJ/STL/GLB 및 3D 제한 유지",
+      "new_app_validation": "docs/IMAGES-0.6.0.md"
     },
     {
       "id": "shortcuts",
@@ -1095,7 +1095,7 @@
   },
   "replica": {
     "name": "Nest Library",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "project": "D:/Projects/EagleReplica",
     "originalRuntimeAccess": false,
     "originalLibraryAccess": false,
@@ -1106,16 +1106,16 @@
       "mediaTests": 3
     },
     "validation": {
-      "unitTests": 150,
-      "unitPassed": 149,
+      "unitTests": 156,
+      "unitPassed": 155,
       "unitSkipped": 1,
-      "appUI": 63,
-      "browserFlows": 16,
-      "packagedUI": 14,
-      "report": "docs/verification/validation-0.5.0.json"
+      "appUI": 70,
+      "professionalImageChecks": 19,
+      "packagedImageUI": 7,
+      "report": "docs/verification/validation-0.6.0.json"
     }
   },
-  "updated_at": "2026-10-12T03:11:30.112Z",
-  "reconstruction_version": "0.5.0",
+  "updated_at": "2026-10-12T04:38:09.219Z",
+  "reconstruction_version": "0.6.0",
   "original_runtime_executed": false
 }

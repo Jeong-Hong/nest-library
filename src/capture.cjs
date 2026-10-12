@@ -1,4 +1,5 @@
 'use strict';
+const {isImageItem}=require('./image-formats.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 function checkedURL(input){const url=new URL(input);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.href.length>8192)throw new Error('HTTP/HTTPS 주소를 입력해 주세요.');return url.href;}
 class CaptureService{
@@ -41,6 +42,6 @@ function similarImages(items,{maxDistance=6,colorDistance=90,aspectTolerance=.2}
    }
    if(group)group.items.push(item);else{group={first:item,ratio,items:[item]};groups.push(group);const bucket=buckets.get(item.perceptualHash)||[];bucket.push(group);buckets.set(item.perceptualHash,bucket);insert(item.perceptualHash);}
  }
- return {analyzed:known.length,unprocessed:items.filter(x=>x.kind==='image'&&!x.trashedAt&&!x.perceptualHash).length,groups:groups.filter(g=>g.items.length>1).map(g=>({items:g.items,referenceId:g.first.id}))};
+ return {analyzed:known.length,unprocessed:items.filter(x=>isImageItem(x)&&!x.trashedAt&&!x.perceptualHash).length,groups:groups.filter(g=>g.items.length>1).map(g=>({items:g.items,referenceId:g.first.id}))};
 }
 module.exports={CaptureService,checkedURL,similarImages,distance};

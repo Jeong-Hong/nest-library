@@ -14,13 +14,15 @@ const HISTORY_BYTE_LIMIT = 64 * 1024 * 1024;
 const SORT_FIELDS = ['addedAt', 'modifiedAt', 'name', 'size', 'rating', 'manual'];
 const DEFAULT_SETTINGS = { thumbnailSize: 180, theme: 'dark', layout: 'grid', inspectorVisible: true, sort: 'addedAt', order: 'desc', sortBy: 'addedAt', sortDirection: 'desc' };
 const ITEM_FIELDS = new Set(['name', 'tags', 'folderIds', 'rating', 'notes', 'url']);
-const MEDIA_FIELDS = new Set(['width', 'height', 'duration', 'colors', 'dominantColor', 'hasAlpha', 'frameCount', 'pageCount', 'previewStatus', 'analysisStatus', 'mediaError', 'exif', 'perceptualHash']);
+const MEDIA_FIELDS = new Set(['width', 'height', 'duration', 'colors', 'dominantColor', 'hasAlpha', 'frameCount', 'pageCount', 'previewStatus', 'analysisStatus', 'mediaError', 'exif', 'perceptualHash', 'imageInfo']);
 const EXIF_KEYS = new Set(['Make', 'Model', 'LensModel', 'ISO', 'FNumber', 'ExposureTime', 'DateTimeOriginal', 'Orientation', 'ColorSpace']);
 const TYPES = {
   png: ['image/png', 'image'], jpg: ['image/jpeg', 'image'], jpeg: ['image/jpeg', 'image'],
   gif: ['image/gif', 'image'], webp: ['image/webp', 'image'], avif: ['image/avif', 'image'],
   bmp: ['image/bmp', 'image'], tif: ['image/tiff', 'image'], tiff: ['image/tiff', 'image'],
   svg: ['image/svg+xml', 'image'], ico: ['image/x-icon', 'image'], heic: ['image/heic', 'image'],
+  heif: ['image/heif','image'], psb: ['image/vnd.adobe.photoshop','design'],
+  ...Object.fromEntries(require('./image-formats.cjs').RAW.map(ext=>[ext,['application/octet-stream','image']])),
   mp4: ['video/mp4', 'video'], webm: ['video/webm', 'video'], mov: ['video/quicktime', 'video'],
   avi: ['video/x-msvideo', 'video'], mkv: ['video/x-matroska', 'video'],
   mp3: ['audio/mpeg', 'audio'], wav: ['audio/wav', 'audio'], flac: ['audio/flac', 'audio'],
@@ -636,6 +638,7 @@ class Library {
       else if (key === 'analysisStatus') { if (!['pending', 'ready', 'unsupported'].includes(value)) throw new Error('Invalid analysis status.'); result.analysisStatus = value; }
       else if (key === 'mediaError') result.mediaError = text(value, 'Media error', 2048, true);
       else if (key === 'perceptualHash') { if (typeof value !== 'string' || !/^[a-f0-9]{16}$/i.test(value)) throw new Error('Perceptual hash must be 16 hex digits.'); result.perceptualHash = value.toLowerCase(); }
+      else if (key === 'imageInfo') {if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['decoder','depth','colorSpace','previewNote','format'].includes(k)))throw Error('Invalid image information');result.imageInfo={};for(const [k,v]of Object.entries(value)){if(k==='depth'){if(!Number.isInteger(v)||v<1||v>64)throw Error('Invalid image depth');result.imageInfo[k]=v;}else result.imageInfo[k]=text(v,'Image information',1000,true);}}
       else if (key === 'exif') {
         if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(name => !EXIF_KEYS.has(name))) throw new Error('EXIF contains unsupported fields.');
         result.exif = {};

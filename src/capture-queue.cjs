@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {DatabaseSync}=require('node:sqlite');
 const {assertSafePath}=require('./store.cjs');
 const {checkedURL}=require('./capture.cjs');
+const {isImageItem}=require('./image-formats.cjs');
 const MAX_PENDING=128,MAX_BYTES=128*1024*1024;
 function validate(input){
  if(!input||typeof input!=='object'||Array.isArray(input)||!['bookmark','download','image','screenshot'].includes(input.mode))throw new Error('Invalid browser capture');
@@ -34,7 +35,7 @@ class CaptureQueue{
   this.db.prepare("DELETE FROM capture_jobs WHERE id IN (SELECT id FROM capture_jobs WHERE state IN ('saved','cancelled') ORDER BY created DESC LIMIT -1 OFFSET 100)").run();
   const result=this.get(jobId);if(this.autoStart)queueMicrotask(()=>this.drain().catch(()=>{}));return result;
  }
- dto(row,lib){const payload=JSON.parse(row.summary||'{}'),result=row.result?JSON.parse(row.result):null,items=[];for(const id of result?.ids||[]){try{const item=lib.getItem(id);if(item)items.push(item);}catch{}}return {id:row.id,requestId:row.request,mode:payload.mode||result?.mode,title:payload.title||result?.title||payload.url||'수집 자료',url:payload.url||result?.url,state:row.state,created:row.created,updated:row.updated,error:row.error,result,analysis:{total:items.filter(i=>i.kind==='image'||i.ext==='psd').length,done:items.filter(i=>i.analysisStatus==='ready').length,failed:items.filter(i=>i.analysisStatus==='unsupported').length}};}
+ dto(row,lib){const payload=JSON.parse(row.summary||'{}'),result=row.result?JSON.parse(row.result):null,items=[];for(const id of result?.ids||[]){try{const item=lib.getItem(id);if(item)items.push(item);}catch{}}return {id:row.id,requestId:row.request,mode:payload.mode||result?.mode,title:payload.title||result?.title||payload.url||'수집 자료',url:payload.url||result?.url,state:row.state,created:row.created,updated:row.updated,error:row.error,result,analysis:{total:items.filter(i=>isImageItem(i)).length,done:items.filter(i=>i.analysisStatus==='ready').length,failed:items.filter(i=>i.analysisStatus==='unsupported').length}};}
  get(id){const owner=this.owner(),row=this.db.prepare('SELECT id,request,summary,state,created,updated,result,error FROM capture_jobs WHERE id=? AND library=?').get(id,owner.id);if(!row)throw new Error('Unknown capture job');return this.dto(row,owner.lib);}
  list(){const owner=this.owner();return {jobs:this.db.prepare("SELECT id,request,summary,state,created,updated,result,error FROM capture_jobs WHERE library=? AND (state IN ('queued','running','failed') OR id IN (SELECT id FROM capture_jobs WHERE library=? AND state IN ('saved','cancelled') ORDER BY created DESC LIMIT 100)) ORDER BY created DESC").all(owner.id,owner.id).map(r=>this.dto(r,owner.lib)),processing:this.processing()};}
  retry(id){const job=this.get(id);if(job.state!=='failed')throw new Error('Only failed jobs can be retried');const pending=this.db.prepare("SELECT count(*) n FROM capture_jobs WHERE state IN ('queued','running')").get().n;if(pending>=MAX_PENDING)throw new Error('Queue is full');this.db.prepare("UPDATE capture_jobs SET state='queued',error=NULL,updated=? WHERE id=?").run(new Date().toISOString(),id);if(this.autoStart)queueMicrotask(()=>this.drain().catch(()=>{}));return this.get(id);}

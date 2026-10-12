@@ -1,0 +1,473 @@
+{
+  "version": "0.6.0",
+  "verifiedAt": "2026-10-12T04:40:10.942Z",
+  "passed": true,
+  "unit": {
+    "tests": 156,
+    "passed": 155,
+    "skipped": 1,
+    "skipReason": "Windows symlink creation permission unavailable"
+  },
+  "appUI": 70,
+  "professionalImages": 19,
+  "packagedImages": 7,
+  "regression": {
+    "verifiedAt": "2026-10-12T04:30:02.838Z",
+    "passed": true,
+    "unitTests": 156,
+    "performanceTests": 1,
+    "suites": [
+      {
+        "name": "unit",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 156,
+        "skipped": 1,
+        "elapsedMs": 6238
+      },
+      {
+        "name": "performance",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 1,
+        "skipped": 0,
+        "elapsedMs": 4137,
+        "cases": 1
+      },
+      {
+        "name": "ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 69972,
+        "cases": 11
+      },
+      {
+        "name": "media",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 18975,
+        "cases": 3
+      },
+      {
+        "name": "extended-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 65718,
+        "cases": 4
+      },
+      {
+        "name": "search-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 27111,
+        "cases": 2
+      },
+      {
+        "name": "special-media",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 31153,
+        "cases": 7
+      },
+      {
+        "name": "library-tools",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 16484,
+        "cases": 3
+      },
+      {
+        "name": "large-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 3142,
+        "cases": 1
+      },
+      {
+        "name": "capture-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 13169,
+        "cases": 5
+      },
+      {
+        "name": "editing-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 72030,
+        "cases": 6
+      },
+      {
+        "name": "ai-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 33143,
+        "cases": 7
+      },
+      {
+        "name": "permanent-delete-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 32418,
+        "cases": 7
+      },
+      {
+        "name": "marquee-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 133728,
+        "cases": 7
+      },
+      {
+        "name": "professional-images-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 84369,
+        "cases": 7
+      }
+    ]
+  },
+  "imageChecks": {
+    "passed": true,
+    "version": "0.6.0",
+    "results": [
+      {
+        "name": "own-layered thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-16bit thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-32bit thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-cmyk thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-large-format thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-synthetic thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-vector thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-pdf-compatible thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-document thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "official-libheif thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-24mp thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-48mp thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-100mp thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "own-noisy thumbnail, source dimensions, analysis and AI input",
+        "passed": true
+      },
+      {
+        "name": "PSD actual named layer is selected and decoded with blue pixels",
+        "passed": true
+      },
+      {
+        "name": "complex PNG exceeding preview output budget falls back to 2048px",
+        "passed": true
+      },
+      {
+        "name": "100 MP source creates a bounded 4096px preview",
+        "passed": true
+      },
+      {
+        "name": "PSB, RAW and Sketch feed real converted PNG to mock vision tags and image embeddings",
+        "passed": true
+      },
+      {
+        "name": "all separate source fixture bytes are unchanged",
+        "passed": true
+      }
+    ],
+    "measurements": [
+      {
+        "name": "own-layered",
+        "format": "psd",
+        "width": 96,
+        "height": 64,
+        "depth": 8,
+        "elapsedMs": 239
+      },
+      {
+        "name": "own-16bit",
+        "format": "psd",
+        "width": 96,
+        "height": 64,
+        "depth": 16,
+        "elapsedMs": 157
+      },
+      {
+        "name": "own-32bit",
+        "format": "psd",
+        "width": 96,
+        "height": 64,
+        "depth": 32,
+        "elapsedMs": 165
+      },
+      {
+        "name": "own-cmyk",
+        "format": "psd",
+        "width": 96,
+        "height": 64,
+        "depth": 8,
+        "elapsedMs": 168
+      },
+      {
+        "name": "own-large-format",
+        "format": "psb",
+        "width": 96,
+        "height": 64,
+        "depth": 16,
+        "elapsedMs": 166
+      },
+      {
+        "name": "own-synthetic",
+        "format": "dng",
+        "width": 64,
+        "height": 48,
+        "depth": 16,
+        "elapsedMs": 191
+      },
+      {
+        "name": "own-vector",
+        "format": "eps",
+        "width": 200,
+        "height": 160,
+        "depth": 8,
+        "elapsedMs": 520
+      },
+      {
+        "name": "own-pdf-compatible",
+        "format": "ai",
+        "width": 200,
+        "height": 160,
+        "depth": 8,
+        "elapsedMs": 534
+      },
+      {
+        "name": "own-document",
+        "format": "sketch",
+        "width": 96,
+        "height": 64,
+        "depth": 8,
+        "elapsedMs": 23
+      },
+      {
+        "name": "official-libheif",
+        "format": "heic",
+        "width": 1280,
+        "height": 854,
+        "depth": 8,
+        "elapsedMs": 659
+      },
+      {
+        "name": "own-24mp",
+        "format": "jpg",
+        "width": 6000,
+        "height": 4000,
+        "depth": 8,
+        "elapsedMs": 48
+      },
+      {
+        "name": "own-48mp",
+        "format": "jpg",
+        "width": 8000,
+        "height": 6000,
+        "depth": 8,
+        "elapsedMs": 61
+      },
+      {
+        "name": "own-100mp",
+        "format": "jpg",
+        "width": 10000,
+        "height": 10000,
+        "depth": 8,
+        "elapsedMs": 82
+      },
+      {
+        "name": "own-noisy",
+        "format": "png",
+        "width": 4096,
+        "height": 4096,
+        "depth": 8,
+        "elapsedMs": 183
+      }
+    ],
+    "heicProvenance": {
+      "url": "https://raw.githubusercontent.com/strukturag/libheif/f223c23c5863cd9e7f29c48438c4da3b308a17aa/examples/example.heic",
+      "sha256": "7f8b363e4936c0666a25f64f3a92fda10bd8e5453be4592530b65a55dd98f3f2",
+      "commit": "f223c23c5863cd9e7f29c48438c4da3b308a17aa",
+      "source": "Official libheif example; separate test fixture"
+    },
+    "userLibraryUsed": false,
+    "originalEagleUsed": false,
+    "rawCameraCoverage": "synthetic DNG tested; camera-specific ARW/CR2/NEF etc not separately verified"
+  },
+  "packagedImageChecks": {
+    "passed": true,
+    "version": "0.6.0",
+    "packaged": true,
+    "results": [
+      {
+        "name": "PSD layer list displays actual names and chosen layer pixels",
+        "passed": true
+      },
+      {
+        "name": "16/32-bit, CMYK and PSB preview while recording original format information",
+        "passed": true
+      },
+      {
+        "name": "HEIC, DNG and vector previews use independent decoders",
+        "passed": true
+      },
+      {
+        "name": "Sketch exposes saved preview and page/artboard metadata",
+        "passed": true
+      },
+      {
+        "name": "high-resolution preview toggles original pixels without replacing source dimensions",
+        "passed": true
+      },
+      {
+        "name": "unsupported FIG reports a specific export path without opening a user application",
+        "passed": true
+      },
+      {
+        "name": "restart retains metadata and preview cache; permanent deletion removes cached layers",
+        "passed": true
+      }
+    ],
+    "errors": [],
+    "userLibraryUsed": false,
+    "originalEagleUsed": false
+  },
+  "nativeSetup": {
+    "freshInstallPassed": true,
+    "assets": [
+      {
+        "repository": "ImageMagick/ImageMagick",
+        "tag": "7.1.2-33",
+        "name": "ImageMagick-7.1.2-33-portable-Q16-HDRI-x64.7z",
+        "url": "https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-33/ImageMagick-7.1.2-33-portable-Q16-HDRI-x64.7z",
+        "sha256": "61643fe060510984d801d3b139f12b61e30e71025a7dea604044d38af56a74be",
+        "size": 12025340,
+        "githubDigest": "sha256:61643fe060510984d801d3b139f12b61e30e71025a7dea604044d38af56a74be"
+      },
+      {
+        "repository": "ip7z/7zip",
+        "tag": "26.04",
+        "name": "7z2604-x64.exe",
+        "url": "https://github.com/ip7z/7zip/releases/download/26.04/7z2604-x64.exe",
+        "sha256": "d54bf805f9f3704d1e8db2fa3498ae7ef2df0312b40b558e7c71c734430a665d",
+        "size": 1664082,
+        "githubDigest": "sha256:d54bf805f9f3704d1e8db2fa3498ae7ef2df0312b40b558e7c71c734430a665d"
+      },
+      {
+        "repository": "ip7z/7zip",
+        "tag": "26.04",
+        "name": "7zr.exe",
+        "url": "https://github.com/ip7z/7zip/releases/download/26.04/7zr.exe",
+        "sha256": "256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282",
+        "size": 602624,
+        "githubDigest": "sha256:256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282"
+      },
+      {
+        "repository": "ArtifexSoftware/ghostpdl-downloads",
+        "tag": "gs10080",
+        "name": "gs10080w64.exe",
+        "url": "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/gs10080w64.exe",
+        "sha256": "52a91b8bf09298788d7a57b9206127026c23eacd75405f0a131e26dc381dce50",
+        "size": 65093120,
+        "githubDigest": "sha256:52a91b8bf09298788d7a57b9206127026c23eacd75405f0a131e26dc381dce50"
+      }
+    ],
+    "binarySHA256": {
+      "imagemagick/magick.exe": "5bb58883cadd3a6ca369e36c9b2b899ed92cf15c396585f5f7ae8abfc7eb2385",
+      "ghostscript/bin/gswin64c.exe": "9b29d3b5128c6d53bb4e9eee77e3919d05038cdfdd8e07697af4d9c319f9d5ad",
+      "ghostscript/bin/gsdll64.dll": "a134ed0d3af749bdab93c66029180e676d36d9cc624c192ea287f73c891fb0af"
+    },
+    "installerExecuted": false,
+    "globalSettingsChanged": false
+  },
+  "threeD": {
+    "unchanged": true,
+    "viewerSHA256": "416edb36f3101e1e2fbcdd39ada70bcaecba989b7472538c5cbfc06e6499d599",
+    "previewBranchUnchanged": true,
+    "vendorFilesUnchanged": 9
+  },
+  "isolation": {
+    "originalEagleUsed": false,
+    "userLibraryUsed": false,
+    "personalProfileUsed": false,
+    "liveGemmaInferenceRepeated": false,
+    "previous100kImagesRecreated": false
+  },
+  "notes": [
+    "Initial image UI automation waited on a file dialog; corrected to use own fixture paths.",
+    "Image pixel checks use actual rendered screenshots; standalone image loading preserved.",
+    "Initial capture UI encountered default-port collision; test-mode API now uses an ephemeral port.",
+    "Final unit and failed special-media/capture UI suites rerun successfully.",
+    "RAW camera coverage is synthetic DNG plus compiled decoder inventory; camera-specific originals are not verified.",
+    "PSD/PSB fixtures are small and do not establish large production-document compatibility."
+  ],
+  "skipped": [
+    "Complex PSD effect recomposition and original layer editing",
+    "Fresh rendering of other Sketch pages/artboards",
+    "Full local FIG rendering and authenticated online FIG API integration"
+  ]
+}

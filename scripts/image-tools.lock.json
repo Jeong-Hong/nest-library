@@ -1,0 +1,46 @@
+{
+  "application": "nest-library-image-tools",
+  "assets": [
+    {
+      "repository": "ImageMagick/ImageMagick",
+      "tag": "7.1.2-33",
+      "name": "ImageMagick-7.1.2-33-portable-Q16-HDRI-x64.7z",
+      "url": "https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-33/ImageMagick-7.1.2-33-portable-Q16-HDRI-x64.7z",
+      "sha256": "61643fe060510984d801d3b139f12b61e30e71025a7dea604044d38af56a74be",
+      "size": 12025340,
+      "githubDigest": "sha256:61643fe060510984d801d3b139f12b61e30e71025a7dea604044d38af56a74be"
+    },
+    {
+      "repository": "ip7z/7zip",
+      "tag": "26.04",
+      "name": "7z2604-x64.exe",
+      "url": "https://github.com/ip7z/7zip/releases/download/26.04/7z2604-x64.exe",
+      "sha256": "d54bf805f9f3704d1e8db2fa3498ae7ef2df0312b40b558e7c71c734430a665d",
+      "size": 1664082,
+      "githubDigest": "sha256:d54bf805f9f3704d1e8db2fa3498ae7ef2df0312b40b558e7c71c734430a665d"
+    },
+    {
+      "repository": "ip7z/7zip",
+      "tag": "26.04",
+      "name": "7zr.exe",
+      "url": "https://github.com/ip7z/7zip/releases/download/26.04/7zr.exe",
+      "sha256": "256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282",
+      "size": 602624,
+      "githubDigest": "sha256:256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282"
+    },
+    {
+      "repository": "ArtifexSoftware/ghostpdl-downloads",
+      "tag": "gs10080",
+      "name": "gs10080w64.exe",
+      "url": "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/gs10080w64.exe",
+      "sha256": "52a91b8bf09298788d7a57b9206127026c23eacd75405f0a131e26dc381dce50",
+      "size": 65093120,
+      "githubDigest": "sha256:52a91b8bf09298788d7a57b9206127026c23eacd75405f0a131e26dc381dce50"
+    }
+  ],
+  "binarySHA256": {
+    "imagemagick/magick.exe": "5bb58883cadd3a6ca369e36c9b2b899ed92cf15c396585f5f7ae8abfc7eb2385",
+    "ghostscript/bin/gswin64c.exe": "9b29d3b5128c6d53bb4e9eee77e3919d05038cdfdd8e07697af4d9c319f9d5ad",
+    "ghostscript/bin/gsdll64.dll": "a134ed0d3af749bdab93c66029180e676d36d9cc624c192ea287f73c891fb0af"
+  }
+}

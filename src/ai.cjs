@@ -7,6 +7,7 @@ const { createInterface } = require('node:readline');
 const { DatabaseSync } = require('node:sqlite');
 const { assertSafePath } = require('./store.cjs');
 
+const {isImageItem}=require('./image-formats.cjs');
 const DIMENSION = 768;
 const DEFAULTS = Object.freeze({
   ollamaURL: 'http://127.0.0.1:11434', visionModel: 'gemma4:e4b',
@@ -200,7 +201,7 @@ class AIService {
     if (previous?.signature === signature) return { cached: true };
     const document = await this._worker().encode('document', itemText(item)); this._assertActive(target, id);
     let imageVector = null, imageError = null;
-    if (item.kind === 'image' || item.ext === 'psd') {
+    if (isImageItem(item)) {
       let imageFile;
       try {
         const png = await this.prepareImage(item, target.resolveItemFile(id));
@@ -232,7 +233,7 @@ class AIService {
         if (this.controller.signal.aborted || this.getLibrary() !== target) { job.status = 'cancelled'; break; }
         try {
           const item = this._assertActive(target, id);
-          if (action.includes('tags')) { if (item.kind !== 'image' && item.ext !== 'psd') { if (action === 'tags') { job.skipped++; continue; } } else await this.tagItem(target, id); }
+          if (action.includes('tags')) { if (!isImageItem(item)) { if (action === 'tags') { job.skipped++; continue; } } else await this.tagItem(target, id); }
           if (action.includes('index')) { const result = await this.indexItem(target, id); if (result.imageError) { job.warnings++; if (job.errors.length < 30) job.errors.push({ id, name: item.name, reason: 'Image search unavailable: ' + result.imageError }); } }
           job.completed++;
         } catch (error) {
