@@ -183,6 +183,7 @@ function renderNavigation(){
 }
 
 function renderHeading(){
+  let trashActions=$('trash-actions');if(!trashActions){trashActions=el('div','inspector-actions');trashActions.id='trash-actions';const remove=button('선택 항목 영구 삭제','trash','quiet-button danger',()=>action(()=>permanentDeleteDialog()));remove.id='permanent-delete-button';const empty=button('휴지통 비우기','trash','quiet-button danger',()=>action(()=>permanentDeleteDialog(true)));empty.id='empty-trash-button';trashActions.append(remove,empty);$('view-title').parentElement.append(trashActions);}trashActions.classList.toggle('hidden',state.section!=='trash');$('permanent-delete-button').disabled=!state.selected.size;$('empty-trash-button').disabled=!state.snapshot.counts?.trash;
   let manual=$('sort-select').querySelector('option[value="manual:asc"]');if(state.folderId&&api.setFolderItemOrder){if(!manual){manual=new Option('폴더 수동 순서','manual:asc');$('sort-select').append(manual);}}else manual?.remove();$('sort-select').value=state.sort==='manual'?'manual:asc':state.sort+':'+state.order;
   let title=sections.find(s=>s.id===state.section)?.label||'모든 파일';
   let breadcrumb='라이브러리';
@@ -241,7 +242,7 @@ async function selectItem(id,event={}){
 async function changePage(direction){const start=state.pageStart+direction*state.pageSize;if(start<0||start>=state.total)return;state.pageStart=start;$('content-area').scrollTop=0;await refresh({snapshot:false,preserveInspector:true});}
 function ensureItemVisible(id){if(!virtualLayout)return;const pos=virtualLayout.positions.find(p=>p.id===id);if(!pos)return;const area=$('content-area');if(!virtualNodes.has(id)){area.scrollTop=Math.max(0,pos.y-80);renderVirtualCards();}}
 
-function updateSelectionDisplay(){document.querySelectorAll('.item-card').forEach(card=>{const chosen=state.selected.has(card.dataset.itemId);card.classList.toggle('selected',chosen);card.setAttribute('aria-selected',chosen);});}
+function updateSelectionDisplay(){if($('permanent-delete-button'))$('permanent-delete-button').disabled=!state.selected.size;document.querySelectorAll('.item-card').forEach(card=>{const chosen=state.selected.has(card.dataset.itemId);card.classList.toggle('selected',chosen);card.setAttribute('aria-selected',chosen);});}
 function renderStatus(){const size=state.totalBytes;$('status-count').textContent=state.total.toLocaleString('ko-KR')+'개 파일';$('selection-count').textContent=state.selected.size?state.selected.size+'개 선택':'';$('status-size').textContent=size?'· '+bytes(size):'';const pages=Math.max(1,Math.ceil(state.total/state.pageSize));$('page-controls').classList.toggle('hidden',pages<=1);$('page-prev').disabled=state.pageStart===0;$('page-next').disabled=state.pageStart+state.pageSize>=state.total;$('page-status').textContent=(Math.floor(state.pageStart/state.pageSize)+1)+' / '+pages;$('page-status').title=(state.pageStart+1)+'–'+Math.min(state.pageStart+state.pageSize,state.total)+'번째 파일';}
 
 function field(label,id,type,value,placeholder=''){
@@ -275,7 +276,7 @@ function renderInspector(){
   if(!batch){const details=el('div','inspector-section');const rows=[['파일 형식',item.mime||extension(item)],['파일 크기',bytes(item.size)]];if(item.width&&item.height)rows.push(['해상도',item.width+' × '+item.height]);rows.push(['추가한 날짜',dateFull(item.addedAt)],['수정한 날짜',dateFull(item.modifiedAt)]);if(item.originalName&&item.originalName!==item.name)rows.push(['원본 이름',item.originalName]);rows.forEach(([key,value])=>{const row=el('div','metadata-row');row.append(el('span','',key),el('span','',value));details.append(row);});appendMediaMetadata(details,item);container.append(details);}
   const actions=el('div','inspector-actions');if(!batch){actions.append(button('파일 위치','folder','quiet-button',()=>action(()=>api.reveal(item.id))),button('기본 앱','external','quiet-button',()=>action(()=>api.openExternal(item.id))));}
   if(api.inspectMedia){const inspect=button(mediaInspectionBusy?'추출하는 중…':'미디어 정보 추출','info','quiet-button',inspectSelectedMedia);inspect.id='inspect-media-button';inspect.disabled=mediaInspectionBusy;actions.append(inspect);}
-  actions.append(button(trashed?'복원':'휴지통으로',trashed?'restore':'trash','quiet-button',()=>modifyTrash(trashed)));container.append(actions);
+  actions.append(button(trashed?'복원':'휴지통으로',trashed?'restore':'trash','quiet-button',()=>modifyTrash(trashed)));if(trashed)actions.append(button('영구 삭제','trash','quiet-button danger',()=>action(()=>permanentDeleteDialog())));container.append(actions);
   const savebar=el('div','inspector-savebar');const save=button(batch?'선택한 파일에 적용':'변경사항 저장',null,'primary',saveInspector);save.id='inspector-save';save.disabled=true;const reset=button('취소',null,'quiet-button',renderInspector);reset.id='inspector-reset';savebar.append(save,reset);container.append(savebar);
 }
 function appendMediaMetadata(details,item){
@@ -427,6 +428,18 @@ async function modifyTrash(restore=false){
   try{await (restore?api.restoreItems(ids):api.trashItems(ids));toast(ids.length+'개 파일을 '+(restore?'복원했습니다.':'휴지통으로 옮겼습니다.'),'success');state.selected.clear();closePreview(true);await refresh();}catch(error){fail(error);}
 }
 
+async function permanentDeleteDialog(empty=false){
+  if(state.section!=='trash')return;
+  const ids=empty?await api.queryIds({trash:true}):[...state.selected];
+  if(!ids.length)return;
+  const explanation=el('p','','휴지통의 '+ids.length.toLocaleString('ko-KR')+'개 자료와 저장된 AI 검색 데이터를 영구 삭제합니다. 복원하거나 실행 취소할 수 없습니다. 가져오기 전 원본과 기존 백업은 유지됩니다.');explanation.id='permanent-delete-explanation';
+  showForm(empty?'휴지통 비우기':'선택 항목 영구 삭제',[explanation],async()=>{
+    closePreview(true);const result=await api.permanentlyDelete(ids);
+    state.selected.clear();state.dirty.clear();state.itemMap.clear();state.resultIndex.clear();state.items=[];state.snapshot.items=[];state.pageStart=0;state.focusId=null;state.anchor=null;
+    await refresh({resetPage:true});toast(result.deletedCount+'개 자료와 저장된 벡터를 영구 삭제했습니다.','success');if(result.cacheWarning)toast(result.cacheWarning,'error',6500);
+  },'영구 삭제');formSubmitButton().id='confirm-permanent-delete-button';
+}
+
 function closeContext(){$('context-menu').classList.add('hidden');}
 function positionContext(event){const menu=$('context-menu');menu.classList.remove('hidden');const box=menu.getBoundingClientRect();menu.style.left=Math.max(5,Math.min(event.clientX,window.innerWidth-box.width-10))+'px';menu.style.top=Math.max(5,Math.min(event.clientY,window.innerHeight-box.height-10))+'px';}
 function openFolderContext(event,folder){
@@ -450,7 +463,7 @@ function openContext(event,id){
   if(state.selected.size===1){menu.append(button('미리보기','image','',()=>{closeContext();openPreview(id);}),button('기본 앱에서 열기','external','',()=>{closeContext();action(()=>api.openExternal(id));}),button('파일 위치 보기','folder','',()=>{closeContext();action(()=>api.reveal(id));}),el('div','menu-separator'));}
   if(!item.trashedAt)menu.append(button('별점 ★ 주기','star','',async()=>{closeContext();await action(async()=>{await api.updateItems([...state.selected],{rating:1});await refresh();});}));
   if(manualOrderAvailable()){const ids=state.items.map(value=>value.id);const selected=state.selected;const up=button('폴더 순서 위로 이동','chevron-up','',()=>{closeContext();reorderItems(-1);});up.id='item-order-up';up.disabled=!ids.some((value,index)=>index>0&&selected.has(value)&&!selected.has(ids[index-1]));const down=button('폴더 순서 아래로 이동','chevron-down','',()=>{closeContext();reorderItems(1);});down.id='item-order-down';down.disabled=!ids.some((value,index)=>index<ids.length-1&&selected.has(value)&&!selected.has(ids[index+1]));menu.append(up,down);}
-  menu.append(button(item.trashedAt?'복원':'휴지통으로 옮기기',item.trashedAt?'restore':'trash',item.trashedAt?'':'danger',()=>{closeContext();modifyTrash(!!item.trashedAt);}));positionContext(event);
+  menu.append(button(item.trashedAt?'복원':'휴지통으로 옮기기',item.trashedAt?'restore':'trash',item.trashedAt?'':'danger',()=>{closeContext();modifyTrash(!!item.trashedAt);}));if(item.trashedAt)menu.append(button('영구 삭제','trash','danger',()=>action(()=>permanentDeleteDialog())));positionContext(event);
 }
 function manualOrderAvailable(){return !!(api.setFolderItemOrder&&state.folderId&&state.sort==='manual'&&!state.search&&!state.tag&&!state.kind&&!state.ext&&!state.minRating&&!advancedCount());}
 async function reorderItems(direction){if(!manualOrderAvailable()||!state.selected.size)return;const ids=await api.queryIds(queryFilters());if(direction<0){for(let index=1;index<ids.length;index++)if(state.selected.has(ids[index])&&!state.selected.has(ids[index-1]))[ids[index-1],ids[index]]=[ids[index],ids[index-1]];}else{for(let index=ids.length-2;index>=0;index--)if(state.selected.has(ids[index])&&!state.selected.has(ids[index+1]))[ids[index],ids[index+1]]=[ids[index+1],ids[index]];}await action(async()=>{await api.setFolderItemOrder(state.folderId,ids);await refresh();if(state.focusId)ensureItemVisible(state.focusId);toast('폴더의 파일 순서를 저장했습니다.','success');});}
@@ -701,7 +714,7 @@ function keyboard(event){
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='i'){event.preventDefault();importFiles();return;}
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='v'&&!document.querySelector('dialog[open]')){event.preventDefault();pasteClipboard();return;}
   if(event.key==='Escape'){state.selected.clear();closeContext();updateSelectionDisplay();renderStatus();renderInspector();return;}
-  if(event.key==='Delete'&&state.selected.size){event.preventDefault();if(state.section!=='trash')modifyTrash(false);return;}
+  if(event.key==='Delete'&&state.selected.size){event.preventDefault();if(state.section==='trash')action(()=>permanentDeleteDialog());else modifyTrash(false);return;}
   if((event.code==='Space'||event.key==='Enter')&&state.selected.size===1){event.preventDefault();openPreview([...state.selected][0]);return;}
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)&&state.items.length){event.preventDefault();let index=state.items.findIndex(i=>i.id===state.focusId);if(index<0)index=0;let delta=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;if(!delta){const card=$('items-grid').firstElementChild;const columns=state.layout==='list'?1:Math.max(1,Math.floor($('items-grid').clientWidth/((card?.offsetWidth||190)+16)));delta=(event.key==='ArrowUp'?-1:1)*columns;}const item=state.items[Math.max(0,Math.min(state.items.length-1,index+delta))];selectItem(item.id,event);if(!event.shiftKey)state.anchor=item.id;$('card-'+item.id)?.scrollIntoView({block:'nearest'});}
 }

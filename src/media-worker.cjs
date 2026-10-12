@@ -18,6 +18,7 @@ async function inspect(item,file){
 }
 async function execute(action,value){
  const lib=library(value.root);
+ if(action==='permanentlyDelete')return require('./permanent-delete.cjs').permanentlyDelete(lib,value.ids,{dbFile:value.dbFile,recover:value.recover});
  if(action==='vectorSearch'){
   assertSafePath(value.dbFile);const {DatabaseSync}=require('node:sqlite'),{dot}=require('./ai.cjs'),db=new DatabaseSync(value.dbFile,{readOnly:true,allowExtension:false});
   try{db.prepare('ATTACH DATABASE ? AS assets_store').run(lib.manifest);const rows=db.prepare('SELECT e.item,e.signature,e.image,e.document,a.data,a.aiSignature FROM embeddings e JOIN assets_store.assets a ON a.id=e.item WHERE e.library=? AND e.model=? AND a.trashedAt IS NULL').iterate(value.libraryId,value.modelKey),results=[];let indexed=0,stale=0;

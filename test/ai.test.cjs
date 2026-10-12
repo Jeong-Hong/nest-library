@@ -28,6 +28,19 @@ test('AI defaults use the selected local models and require opting into new impo
   for (const patch of [{ ollamaURL: 'https://example.com' }, { ollamaURL: 'http://127.0.0.1:11434/api' }, { ollamaURL: 'http://user:pass@127.0.0.1' }, { pythonPath: 'relative.exe' }, { modelPath: path.resolve('Eagle') }, { visionModel: 'gemma4:cloud' }, { autoTag: 1 }, { maxTags: 21 }, { unknown: true }]) assert.throws(() => validateConfig(patch));
   assert.equal(validateConfig({ ollamaURL: 'http://127.0.0.1:8081/' }).ollamaURL, 'http://127.0.0.1:8081');
 });
+
+test('automatic inference waits during a background mutation and resumes queued items once',async t=>{
+ const f=fixture(t),item=f.add('paused.txt');f.ai.saveConfig({autoIndex:true});f.ai.imported({added:[item]},f.library);f.ai.autoPaused=true;
+ await turn();assert.equal(f.calls.length,0);assert.equal(f.ai.autoQueue.size,1);
+ f.ai.autoPaused=false;f.ai._drainAuto();await turn();await f.ai.jobPromise;
+ assert.equal(f.calls.length,1);assert.equal(f.ai.autoQueue.size,0);assert.equal(f.ai.status().indexed,1);
+});
+
+test('resuming automatic inference discards trashed and permanently deleted queued items',t=>{
+ const f=fixture(t),a=f.add('removed.txt'),b=f.add('trashed.txt');f.ai.saveConfig({autoIndex:true});f.ai.autoPaused=true;f.ai.imported({added:[a,b]},f.library);
+ f.library.trashItems([a.id,b.id]);require('../src/permanent-delete.cjs').permanentlyDelete(f.library,[a.id],{dbFile:f.ai.dbFile});
+ f.ai.autoPaused=false;f.ai._drainAuto();assert.equal(f.ai.autoQueue.size,0);assert.equal(f.calls.length,0);assert.equal(f.ai.busy(),false);
+});
 test('embedding outputs reject invalid, zero, infinite, and non-finite vectors', () => {
   assert.throws(() => normalizedVector([1, 2])); assert.throws(() => normalizedVector(Array(768).fill(0)));
   const invalid = vector(0); invalid[1] = Infinity; assert.throws(() => normalizedVector(invalid)); invalid[1] = NaN; assert.throws(() => normalizedVector(invalid));

@@ -25,3 +25,11 @@ EmbeddingGemma 2는 기존 Python 가상환경·모델을 사용해 `cuda:0`, `t
 실제 결과는 `work/verification/ai-live-results.json`, UI는 `ai-ui-results.json`, 패키지는 `packaged-ai-results.json`, 화면은 `nest-ai-live.png`에 있습니다. 전체 기존 기능 회귀 검증은 `final-validation.json`에 기록합니다. 실행 방법과 지원 범위는 [AI.md](AI.md)를 참고하세요.
 
 전체 회귀 검증도 통과했습니다: 단위 112 통과 / 113개(Windows 파일 symlink 권한으로 1개 건너뜀), 성능 1개, 기존 Electron UI 41개 + AI UI 6개. 최종 전체 검증 시각: 2026-10-11T14:12:31.6520000Z. 자동 처리에서 텍스트 자료를 색인할 때의 진행 수 보정 후 AI 단위16개와 0.3.0 패키지 검증을 다시 통과했습니다.
+
+## 영구 삭제 연동 검증 — 2026-10-12
+
+현재 소스의 전체 단위 검사 143개 중 142개 통과, Windows symlink fixture 1개는 권한 제약으로 건너뛰었습니다. `test/permanent-delete.test.cjs`의 7개 검사는 휴지통/복원 시 벡터 보존, 파일·관계 메타데이터·벡터 삭제, 다른 라이브러리와 원본 보존, 혼합 선택의 사전 거부, 잠긴 파일/메타데이터 실패 후 재시도, 썸네일 정리, 1,001개 자료의 백그라운드 삭제를 확인합니다. 자동 AI 대기열의 일시 정지·재개 및 휴지통/영구 삭제 자료 제외도 검증했습니다.
+
+소스 앱의 휴지통 UI 6개 검사와 갱신한 `desktop-v0.4.0/NestLibrary.exe`의 최종 UI 7개 검사가 통과했습니다. 최종 패키지에서는 Delete 키 확인/취소, 선택 삭제, 검색 필터와 무관한 휴지통 비우기, 재시작 후 유지, 삭제 기록의 시작 시 자동 정리, 모든 자료·분류 삭제 후 샘플 재생성 방지를 확인했습니다. 기존 편집·실행 취소·주석·플러그인·폴더 가져오기 UI 6개 회귀 검사도 통과했습니다. 사용자 라이브러리 대신 독립 테스트 라이브러리와 합성 768차원 벡터를 사용했으며 모델 추론 품질은 이 검사 범위에 포함하지 않습니다. 10만 건의 영구 삭제 부하는 미검증입니다.
+
+결과 파일: `work/verification/permanent-delete-unit-results.json`, `permanent-delete-unit-output.txt`, `permanent-delete-ui-results.json`, `permanent-delete-ui.png`, `editing-ui-results.json`. 실행 명령은 `npm run test:trash` 및 `npm run test:trash:ui`입니다.

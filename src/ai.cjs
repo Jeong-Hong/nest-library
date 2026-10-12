@@ -248,14 +248,14 @@ class AIService {
   cancel() { this.autoQueue.clear(); this.controller?.abort(); this.worker?.stop(); return true; }
   imported(result, target) {
     if (this.closed || (!this.config.autoTag && !this.config.autoIndex)) return;
-    for (const item of result.added || []) this.autoQueue.set(item.id, target);
+    for (const item of result.added || []) if (!item.trashedAt) this.autoQueue.set(item.id, target);
     this._drainAuto();
   }
   _drainAuto() {
-    if (this.closed || this.busy() || !this.autoQueue.size) return;
-    const target = this.getLibrary(), ids = [...this.autoQueue].filter(([, owner]) => owner === target).map(([id]) => id); this.autoQueue.clear();
+    if (this.closed || this.autoPaused || this.busy() || !this.autoQueue.size) return;
+    const target = this.getLibrary(), ids = [...this.autoQueue].filter(([id, owner]) => owner === target && target._itemMap().get(id)?.trashedAt === null).map(([id]) => id); this.autoQueue.clear();
     if (!ids.length) return;
-    setImmediate(() => { if (this.closed || this.getLibrary() !== target || (!this.config.autoTag && !this.config.autoIndex)) return; if (this.busy()) { for (const id of ids) this.autoQueue.set(id, target); return; } try { this.startJob({ action: this.config.autoTag ? (this.config.autoIndex ? 'tags-index' : 'tags') : 'index', ids }); } catch {} });
+    setImmediate(() => { if (this.closed || this.getLibrary() !== target || (!this.config.autoTag && !this.config.autoIndex)) return; if (this.autoPaused || this.busy()) { for (const id of ids) this.autoQueue.set(id, target); return; } try { this.startJob({ action: this.config.autoTag ? (this.config.autoIndex ? 'tags-index' : 'tags') : 'index', ids }); } catch {} });
   }
   async search({ query, mode = 'combined', limit = 100, itemId } = {}) {
     if (this.closed || this.busy()) throw new Error('Wait for the current AI operation');

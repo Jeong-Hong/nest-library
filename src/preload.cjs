@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const call = (method, ...args) => ipcRenderer.invoke(`nest:${method}`, ...args);
 const api = {};
+api.permanentlyDelete = ids => call('permanentlyDelete', ids);
 for (const method of ['snapshot', 'query', 'createFolder', 'updateFolder', 'deleteFolder', 'createTagGroup', 'updateTagGroup', 'deleteTagGroup', 'renameTag', 'mergeTags', 'removeTags', 'createSmartFolder', 'updateSmartFolder', 'deleteSmartFolder', 'updateItems', 'trashItems', 'restoreItems', 'setSettings', 'info', 'importFiles', 'reveal', 'openExternal', 'exportMetadata']) api[method] = (...args) => call(method, ...args);
 api.importDropped = files => call('importDropped', Array.from(files, file => webUtils.getPathForFile(file)).filter(Boolean));
 api.mediaUrl = id => `media://library/${encodeURIComponent(id)}`;

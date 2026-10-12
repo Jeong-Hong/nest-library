@@ -26,13 +26,15 @@ Ctrl+F 검색, Ctrl+I 또는 Ctrl+O 파일 가져오기, 라이브러리에서 C
 
 data/library: 자체 파일 복사본과 SQLite 메타데이터. 이전 JSON은 전환 후 보존본. data/profile: 자체 프로필. data/cache: 용량 제한 썸네일 캐시. data/backups: 검증 백업. data/restored-libraries: 복구한 별도 라이브러리. data/exports: 내보낸 메타데이터. data/ai: 로컬 AI 설정과 벡터 색인. 복구 후 선택은 data/library-location.json에 유지합니다. 원래 라이브러리는 보존합니다.
 
+일반 삭제는 휴지통 이동이며 사진·태그·벡터를 보존해 복원할 수 있습니다. 휴지통의 **선택 항목 영구 삭제** 또는 **휴지통 비우기**는 확인 후 현재 라이브러리의 파일 복사본·메타데이터·해당 자료의 이미지/텍스트 벡터를 제거합니다. 휴지통에서 Delete 키와 우클릭 메뉴로도 사용할 수 있습니다. 영구 삭제는 실행 취소할 수 없으며 세션의 실행 취소 기록을 비웁니다. 가져오기 전 원본, 기존 백업·내보내기·이전 JSON 보존본은 그대로 유지합니다. 삭제 도중 파일 잠금이나 앱 종료가 발생하면 삭제 기록을 유지하고 재시도/다음 실행에서 정리를 이어갑니다. AI·대량 편집 중에는 완료 후 삭제해야 합니다. 디스크 용량 축소나 저장매체의 복구 불가능한 덮어쓰기를 보장하는 기능은 아닙니다.
+
 실행 파일은 src/ui의 배포 사본, Electron 44.7.0 및 고정 의존성을 포함합니다. data의 자료는 실행 패키지에 복사하지 않습니다. runtime/node-v24.21.0-win-x64는 개발용이며 전역 설치를 사용하지 않습니다. 작업/검증 자료는 work, 소스·분석·문서는 프로젝트 안에 있습니다.
 
 ## 검증과 제한
 
 0.4.0은 SQLite 저장소, DB 페이지 조회, 화면 가상화와 백그라운드 분석을 적용했습니다. 단위 검사 134개 중 133개와 실제 UI 49개, 10만 JPEG 부하 검증 및 실행 패키지가 통과했습니다. Windows 링크 fixture 1개는 권한으로 건너뛰었습니다. 범위·실측·전환 방식은 docs/PERFORMANCE-0.4.0.md에 기록했습니다. 기능별 차이는 docs/features.md, 이전 검증은 docs/VALIDATION.md·AI-VALIDATION.md·FIXES-0.3.1.md를 확인하세요. Eagle 전체와 완전히 같은 앱이라는 보장은 하지 않습니다.
 
-전용 RAW/HEIC·AI/EPS·Sketch/FIG·Blend/FBX·Office 렌더러와 Eagle 플러그인/라이브러리 형식 호환은 미지원입니다. 로컬 AI 검색·태깅은 Gemma 4 E4B와 EmbeddingGemma 2를 사용합니다. 영상 코덱과 대형 PSD/3D는 지원 범위에 제한이 있습니다. 24개 장면을 반복한 10만 JPEG 파일까지 별도 검증했으며, 서로 다른 사진 10만 장과 20 MP 초과 자료는 미검증입니다. 휴지통은 비파괴이며 영구 삭제 기능은 없습니다.
+전용 RAW/HEIC·AI/EPS·Sketch/FIG·Blend/FBX·Office 렌더러와 Eagle 플러그인/라이브러리 형식 호환은 미지원입니다. 로컬 AI 검색·태깅은 Gemma 4 E4B와 EmbeddingGemma 2를 사용합니다. 영상 코덱과 대형 PSD/3D는 지원 범위에 제한이 있습니다. 24개 장면을 반복한 10만 JPEG 파일까지 별도 검증했으며, 서로 다른 사진 10만 장과 20 MP 초과 자료는 미검증입니다. 10만 건의 영구 삭제 부하는 별도로 검증하지 않았습니다.
 
 개발 검증: dev.cmd run test:unit, dev.cmd run test:ui, dev.cmd run test:media. 전체 순차 검증은 dev.cmd run test:all, 실행 패키지 재생성은 dev.cmd run build:desktop 입니다. 결과는 work/verification에 기록합니다. 분석 근거는 docs/analysis.md·remaining-analysis.md 및 analysis/evidence에 보존했습니다.
 

@@ -150,9 +150,9 @@ let analysisNotifyTimer;
 let bulkMutationBusy=false;
 async function backgroundMutation(action,payload){
  if(bulkMutationBusy||aiService?.busy())throw new Error('진행 중인 메타데이터·AI 작업이 끝난 뒤 다시 시도해 주세요.');
- bulkMutationBusy=true;const paused=analysisQueue.paused,target=library;analysisQueue.pause(true);
+ bulkMutationBusy=true;const paused=analysisQueue.paused,target=library,startedRevision=target.meta.revision;analysisQueue.pause(true);aiService.autoPaused=true;
  try{while(analysisQueue.running.size)await new Promise(resolve=>setTimeout(resolve,25));const result=await backgroundPool.run(action,{root:target.root,...payload},5);target.refresh();if(result.historyDropped)target.clearMetadataHistory();else if(result.history){target._undo.push(Buffer.from(result.history,'base64'));target._redo=[];while(target._undo.length>10||target.getHistoryInfo().bytes>64*1024*1024)target._undo.shift();}delete result.history;delete result.historyDropped;return result;}
- finally{bulkMutationBusy=false;analysisQueue.pause(paused);}
+ finally{try{if(action==='permanentlyDelete'){target.refresh();if(target.meta.revision!==startedRevision||target.db.prepare('SELECT 1 FROM permanent_deletions LIMIT 1').get())target.clearMetadataHistory();}}finally{bulkMutationBusy=false;aiService.autoPaused=false;analysisQueue.pause(paused);aiService._drainAuto();}}
 }
 async function changeMetadataHistory(direction){const source=direction==='before'?library._undo:library._redo,target=direction==='before'?library._redo:library._undo,buffer=source.at(-1);if(buffer){const entry=JSON.parse(buffer.toString('utf8'));if(entry.items.length>1000&&Object.keys(entry).length===1){await backgroundMutation('applyHistory',{history:buffer.toString('base64'),direction});source.pop();target.push(buffer);return {changed:true,history:library.getHistoryInfo()};}}return direction==='before'?library.undoMetadata():library.redoMetadata();}
 function scheduleAnalysisChanged(){if(analysisNotifyTimer)return;analysisNotifyTimer=setTimeout(()=>{analysisNotifyTimer=null;notifyChanged('analysis');},300);}
@@ -201,6 +201,13 @@ function registerIPC() {
   handle('updateItems', (ids, patch) => library.updateItems(ids, patch));
   handle('trashItems', ids => ids.length<=1000?library.trashItems(ids):backgroundMutation('bulkTrash',{ids,trashed:true}));
   handle('restoreItems', ids => ids.length<=1000?library.restoreItems(ids):backgroundMutation('bulkTrash',{ids,trashed:false}));
+  handle('permanentlyDelete',async ids=>{
+    aiService.guard();
+    const result=await backgroundMutation('permanentlyDelete',{ids,dbFile:aiService.dbFile});
+    for(const id of ids){aiService.autoQueue.delete(id);analysisQueue.pending.delete(library.root+':'+id);}
+    let cacheWarning;for(const identity of result.cacheIdentities)try{await thumbnailCache.remove(identity);}catch{cacheWarning='일부 썸네일 캐시를 정리하지 못했습니다. 자료와 벡터의 영구 삭제는 완료됐습니다.';}
+    notifyChanged('permanent-delete');return {deletedCount:result.deletedCount,cacheWarning};
+  });
   handle('getHistoryInfo',()=>library.getHistoryInfo());
   handle('undoMetadata',()=>changeMetadataHistory('before'));
   handle('redoMetadata',()=>changeMetadataHistory('after'));
@@ -290,6 +297,8 @@ app.whenReady().then(async () => {
   captureService=new CaptureService(dataRoot,()=>library,{screenshot:url=>captureWebPage(url,{BrowserWindow,session}),importer:(target,paths,options)=>backgroundPool.run('import',{root:target.root,paths,options},5)});
   pluginManager=new PluginManager(projectRoot,()=>library);
   aiService=new AIService(dataRoot,()=>library,{prepareImage:prepareAIImage,searcher:payload=>backgroundPool.run('vectorSearch',payload,20),onChanged:notifyChanged});
+  let deletionRecoveryError;
+  try{aiService.guard();const recovered=await backgroundPool.run('permanentlyDelete',{root:library.root,dbFile:aiService.dbFile,recover:true},20);library.refresh();for(const identity of recovered.cacheIdentities)await thumbnailCache.remove(identity);}catch(error){deletionRecoveryError=error.message;}
   analysisQueue=new AnalysisQueue(()=>library,backgroundPool,{onChanged:scheduleAnalysisChanged,onAnalyzed:(item,target)=>aiService.imported({added:[item]},target)});
   localAPI=new LocalAPI(dataRoot,()=>library,captureService,async result=>{await analyzeImported(result);notifyChanged();});
   if(localAPI.enabled)try{await localAPI.start();}catch(error){apiError=String(error.message);}
@@ -303,6 +312,7 @@ app.whenReady().then(async () => {
     callback({ cancel: !localScheme && !builtInPdf && !builtInResources });
   });
   createWindow();createMenu();
+  if(deletionRecoveryError)win.webContents.once('did-finish-load',()=>dialog.showMessageBox(win,{type:'warning',message:'이전 영구 삭제 정리를 완료하지 못했습니다.',detail:deletionRecoveryError,buttons:['확인']}));
   analysisQueue.resumePending();
 }).catch(error => { fs.writeFileSync(path.join(dataRoot, 'startup-error.log'), error.stack || String(error)); app.quit(); });
 app.on('window-all-closed', () => app.quit());
