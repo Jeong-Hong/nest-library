@@ -324,7 +324,7 @@
       "id": "trash",
       "name": "휴지통",
       "priority": 0,
-      "implementation_status": "partial",
+      "implementation_status": "implemented",
       "analysis_status": "partial",
       "evidence_type": "static-only",
       "observed": "Item.moveToTrash는 isDeleted=true를 저장 요청",
@@ -353,11 +353,11 @@
         }
       ],
       "runtime_verified": false,
-      "replica_version": "0.1.0",
+      "replica_version": "0.5.0",
       "replica_notes": "소프트 삭제·복원. 영구 삭제 미제공",
       "replica_validation": "store + UI",
-      "implementation_notes": "비파괴 휴지통과 복원. 영구 삭제/휴지통 비우기 기능은 제공하지 않음",
-      "new_app_validation": "docs/VALIDATION.md"
+      "implementation_notes": "휴지통·복원, 확인 후 선택 영구 삭제/휴지통 비우기. Nest 복사본·metadata·해당 AI 벡터 제거, 중단 기록 복구. 원본/백업 보존; 실행 취소 불가",
+      "new_app_validation": "docs/BROWSER-COLLECTOR-0.5.0.md"
     },
     {
       "id": "system-views",
@@ -929,11 +929,11 @@
         }
       ],
       "runtime_verified": false,
-      "replica_version": "0.1.0",
+      "replica_version": "0.5.0",
       "replica_notes": "브라우저 확장·웹 수집 후속 작업",
       "replica_validation": null,
-      "implementation_notes": "자체 웹 캡처 및 MV3 확장 패키지/mock 검증. Chrome/Edge 수동 설치와 일반 웹사이트 종단 범위는 별도 검증 기록 확인",
-      "new_app_validation": "docs/VALIDATION.md"
+      "implementation_notes": "확장 0.2.0 로그인된 탭 전체/영역·복수 이미지·SQLite 대기열/재시도/취소. Chrome/Edge 16흐름. 12,000px/20MP/30화면/PNG20MiB, PNG 변환·교차 출처·무한 스크롤 제한",
+      "new_app_validation": "docs/BROWSER-COLLECTOR-0.5.0.md"
     },
     {
       "id": "plugin-compatibility",
@@ -1070,12 +1070,24 @@
     {
       "id": "ai-search-actions",
       "name": "AI 의미 검색·자동 액션",
-      "implementation_status": "unsupported",
+      "implementation_status": "partial",
       "analysis_status": "unknown",
-      "implementation_notes": "분석 가능한 설치본에서 모델·서비스·실행 의미를 재현할 사양을 확인하지 못함. 별도 AI 모델과 자동 실행 엔진 미연결"
+      "implementation_notes": "Gemma 4 E4B 이미지 태깅·새 자료 자동 처리, EmbeddingGemma 2 이미지/문장 검색·768차원 색인. 영상/오디오·OCR 저장·이름/메모 생성·AI 폴더 분류 미연결",
+      "replica_version": "0.5.0",
+      "new_app_validation": "docs/AI.md"
+    },
+    {
+      "id": "marquee-selection",
+      "name": "드래그 복수 선택",
+      "implementation_status": "implemented",
+      "analysis_status": "independent-design",
+      "evidence_type": "new-app-tests",
+      "replica_version": "0.5.0",
+      "implementation_notes": "격자/워터폴/목록 가상 좌표, Ctrl/Cmd 토글·Shift 합치기·Esc 복원·가장자리 자동 스크롤. 현재 페이지 200개 범위",
+      "new_app_validation": "docs/BROWSER-COLLECTOR-0.5.0.md"
     }
   ],
-  "implementation_updated_at": "2026-10-11",
+  "implementation_updated_at": "2026-10-12",
   "status_semantics": {
     "implemented": "first implementation scope, not complete Eagle parity",
     "partial": "limited subset or unverified format/parity",
@@ -1083,15 +1095,27 @@
   },
   "replica": {
     "name": "Nest Library",
-    "version": "0.1.0",
+    "version": "0.5.0",
     "project": "D:/Projects/EagleReplica",
-    "storeTests": 13,
-    "uiTests": 11,
-    "mediaTests": 3,
     "originalRuntimeAccess": false,
-    "originalLibraryAccess": false
+    "originalLibraryAccess": false,
+    "initial_validation": {
+      "version": "0.1.0",
+      "storeTests": 13,
+      "uiTests": 11,
+      "mediaTests": 3
+    },
+    "validation": {
+      "unitTests": 150,
+      "unitPassed": 149,
+      "unitSkipped": 1,
+      "appUI": 63,
+      "browserFlows": 16,
+      "packagedUI": 14,
+      "report": "docs/verification/validation-0.5.0.json"
+    }
   },
-  "updated_at": "2026-10-11T12:56:42.701Z",
-  "reconstruction_version": "0.2.0",
+  "updated_at": "2026-10-12T03:11:30.112Z",
+  "reconstruction_version": "0.5.0",
   "original_runtime_executed": false
 }

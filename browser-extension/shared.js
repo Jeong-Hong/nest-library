@@ -65,6 +65,8 @@
       tags: checkedTags(input.tags || []), folderId: checkedFolder(input.folderId)
     };
     if (input.mode === 'image') payload.imageData = checkedPNG(input.imageData);
+    for(const key of ['sourcePageUrl','sourceImageUrl'])if(input[key])payload[key]=checkedURL(input[key]);
+    if(input.requestId){if(typeof input.requestId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(input.requestId))throw new Error('잘못된 수집 요청 ID입니다.');payload.requestId=input.requestId;}
     if (new TextEncoder().encode(JSON.stringify(payload)).length > MAX_BODY_BYTES) throw new Error('수집 요청은 30 MiB까지 보낼 수 있어요.');
     return payload;
   }
@@ -134,7 +136,10 @@
       await status(connection);
       return resultMessage(await request('/api/capture', payload, connection));
     }
-    return { restrictStorage, loadConnection, saveConnection, status, folders, capture };
+    async function enqueue(input){const config=await loadConnection();await status(config);return request('/api/capture/jobs',capturePayload(input),config);}
+    async function jobs(){const value=await request('/api/capture/jobs');if(!value||!Array.isArray(value.jobs))throw new Error('수집 대기열을 읽을 수 없습니다. 앱을 업데이트하세요.');return value;}
+    async function jobAction(id,action){if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id)||!['retry','cancel'].includes(action))throw new Error('Invalid queue action');return request('/api/capture/jobs/'+id+'/'+action,{});}
+    return { restrictStorage, loadConnection, saveConnection, status, folders, capture,enqueue,jobs,jobAction };
   }
 
   const api = { DEFAULT_BASE_URL, CONNECTION_KEY, DEFAULTS_KEY, RESULT_KEY, MAX_IMAGE_BYTES, MAX_BODY_BYTES, checkedBaseURL, checkedToken, checkedURL, checkedTags, parseTags, checkedFolder, checkedPNG, capturePayload, safeMessage, resultMessage, createClient };

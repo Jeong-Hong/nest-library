@@ -7,7 +7,7 @@ let app,page;const errors=[],results=[];
 async function check(name,fn){await fn();results.push({name,passed:true});console.log('PASS '+name);}
 const cards=count=>waitFor(page,n=>document.querySelectorAll('.item-card').length===n,count);
 async function main(){
- app=await _electron.launch({executablePath:path.join(root,'node_modules/electron/dist/electron.exe'),args:[root],env});page=await app.firstWindow();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));await cards(12);
+ app=await _electron.launch({executablePath:path.join(root,'node_modules/electron/dist/electron.exe'),args:[root],env});page=await app.firstWindow();await page.waitForURL('app-ui://nest/index.html');page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));await cards(12);
  await page.locator('#filter-button').click();await page.locator('#advanced-filters summary').click();
  await check('advanced resolution/date/tag filters compose and reset',async()=>{
    await page.locator('#filter-min-width').fill('421');await cards(0);await page.locator('#filter-min-width').fill('');await cards(12);

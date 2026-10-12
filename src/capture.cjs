@@ -4,16 +4,17 @@ function checkedURL(input){const url=new URL(input);if(!['http:','https:'].inclu
 class CaptureService{
  constructor(dataRoot,getLibrary,{screenshot,importer}={}){this.root=path.join(dataRoot,'incoming');this.getLibrary=getLibrary;this.screenshot=screenshot;this.importer=importer;fs.mkdirSync(this.root,{recursive:true});}
  guard(){let p=path.parse(this.root).root;for(const part of this.root.slice(p.length).split(path.sep).filter(Boolean)){p=path.join(p,part);if(fs.lstatSync(p).isSymbolicLink())throw new Error('Capture directory links are forbidden');}}
- async capture({url='',title='',mode='bookmark',imageData,text='',folderId=null,tags=[]}={}){
+ async capture({url='',title='',mode='bookmark',imageData,text='',folderId=null,tags=[],sourcePageUrl='',sourceImageUrl=''}={}, {signal,library:owner}={}){
+   const target=owner||this.getLibrary();signal?.throwIfAborted();if(sourcePageUrl)sourcePageUrl=checkedURL(sourcePageUrl);if(sourceImageUrl)sourceImageUrl=checkedURL(sourceImageUrl);
    this.guard();if(url)url=checkedURL(url);if(!['bookmark','download','screenshot','image','text'].includes(mode))throw new Error('Unknown capture mode');
    if(typeof title!=='string'||title.length>255)throw new Error('Title must be at most 255 characters');
    let bytes,ext='txt';
    if(mode==='text'){if(typeof text!=='string'||!text.trim()||Buffer.byteLength(text)>1024*1024)throw new Error('텍스트는 1 MiB 이하로 입력해 주세요.');bytes=Buffer.from(text);title=title||text.trim().split(/\r?\n/)[0].slice(0,255);}
-   else if(mode==='bookmark'){if(!url)throw new Error('주소가 필요합니다.');bytes=Buffer.from((title||new URL(url).hostname)+'\n'+url+'\nSaved '+new Date().toISOString()+'\n');}
+   else if(mode==='bookmark'){if(!url)throw new Error('주소가 필요합니다.');bytes=Buffer.from((title||new URL(url).hostname)+'\n'+url+'\n');}
    else if(mode==='image'){if(typeof imageData!=='string'||imageData.length>28e6)throw new Error('Clipboard/capture image limit: 20 MiB');bytes=Buffer.from(imageData.replace(/^data:image\/png;base64,/,''),'base64');if(bytes.length>20*1024*1024)throw new Error('Clipboard/capture image limit: 20 MiB');if(!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw new Error('PNG image required');ext='png';}
    else if(mode==='screenshot'){if(!url||!this.screenshot)throw new Error('Web capture provider unavailable');const result=await this.screenshot(url);bytes=result.png;title=title||String(result.title||'').slice(0,255);ext='png';}
    else{
-     if(!url)throw new Error('주소가 필요합니다.');const response=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!response.ok)throw new Error('Download HTTP '+response.status);checkedURL(response.url);
+     if(!url)throw new Error('주소가 필요합니다.');const response=await fetch(url,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)});if(!response.ok)throw new Error('Download HTTP '+response.status);checkedURL(response.url);
      if(Number(response.headers.get('content-length'))>50*1024*1024)throw new Error('Download limit: 50 MiB');const reader=response.body.getReader(),chunks=[];let size=0;
      try{while(true){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>50*1024*1024)throw new Error('Download limit: 50 MiB');chunks.push(Buffer.from(part.value));}}finally{await reader.cancel().catch(()=>{});}
      bytes=Buffer.concat(chunks);ext=path.extname(new URL(response.url).pathname).slice(1).toLowerCase();
@@ -21,8 +22,9 @@ class CaptureService{
      if(!title)title=decodeURIComponent(path.basename(new URL(response.url).pathname)).slice(0,255)||new URL(url).hostname;
    }
    if(bytes.length>50*1024*1024)throw new Error('Capture limit: 50 MiB');
+   signal?.throwIfAborted();if(target!==this.getLibrary())throw new Error('수집 중 라이브러리가 변경됐습니다.');
    const file=path.join(this.root,crypto.randomUUID()+'.'+ext);fs.writeFileSync(file,bytes,{flag:'wx'});
-   try{const library=this.getLibrary(),result=await (this.importer?this.importer(library,[file],{folderId,tags}):library.importFiles([file],{folderId,tags}));library.refresh?.();if(result.added.length){const item=result.added[0];library.updateItems([item.id],{name:title.trim()||'수집한 자료',url,notes:mode==='bookmark'?'웹 북마크':mode==='screenshot'?'웹 페이지 캡처':''});}return result;}
+   try{const library=target,result=await (this.importer?this.importer(library,[file],{folderId,tags}):library.importFiles([file],{folderId,tags}));library.refresh?.();if(result.added.length){const item=result.added[0];library.updateItems([item.id],{name:title.trim()||'수집한 자료',url:mode==='bookmark'?url:sourcePageUrl||url,notes:[mode==='bookmark'?'웹 북마크':mode==='screenshot'?'웹 페이지 캡처':'',sourcePageUrl?'페이지 출처: '+sourcePageUrl:'',sourceImageUrl?'이미지 출처: '+sourceImageUrl:''].filter(Boolean).join('\n')});}return result;}
    finally{this.guard();if(fs.existsSync(file))fs.unlinkSync(file);}
  }
 }

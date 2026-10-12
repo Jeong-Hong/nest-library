@@ -20,7 +20,7 @@ delete env.ELECTRON_RUN_AS_NODE;
 let app, page;
 async function launch() {
   app = await _electron.launch({ executablePath: path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe'), args: [root], env, timeout: 30000 });
-  page = await app.firstWindow();
+  page = await app.firstWindow();await page.waitForURL('app-ui://nest/index.html');
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.setDefaultTimeout(10000);

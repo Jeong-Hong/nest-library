@@ -4,6 +4,7 @@ const api = {};
 api.permanentlyDelete = ids => call('permanentlyDelete', ids);
 for (const method of ['snapshot', 'query', 'createFolder', 'updateFolder', 'deleteFolder', 'createTagGroup', 'updateTagGroup', 'deleteTagGroup', 'renameTag', 'mergeTags', 'removeTags', 'createSmartFolder', 'updateSmartFolder', 'deleteSmartFolder', 'updateItems', 'trashItems', 'restoreItems', 'setSettings', 'info', 'importFiles', 'reveal', 'openExternal', 'exportMetadata']) api[method] = (...args) => call(method, ...args);
 api.importDropped = files => call('importDropped', Array.from(files, file => webUtils.getPathForFile(file)).filter(Boolean));
+for(const name of ['captureJobs','captureEnqueue','captureRetry','captureCancel'])api[name]=(...args)=>call(name,...args);
 api.mediaUrl = id => `media://library/${encodeURIComponent(id)}`;
 api.thumbUrl = id => `thumb://library/${encodeURIComponent(id)}`;
 api.previewUrl = id => `preview://library/${encodeURIComponent(id)}`;

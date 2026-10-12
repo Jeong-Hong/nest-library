@@ -1,7 +1,7 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 class LocalAPI{
- constructor(root,getLibrary,capture,onChange=()=>{}){this.root=root;this.getLibrary=getLibrary;this.capture=capture;this.onChange=onChange;this.server=null;const file=path.join(root,'api-config.json');
+ constructor(root,getLibrary,capture,onChange=()=>{},queue=null){this.root=root;this.getLibrary=getLibrary;this.capture=capture;this.onChange=onChange;this.queue=queue;this.server=null;const file=path.join(root,'api-config.json');
    if(fs.existsSync(file)){const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1)throw new Error('Invalid API config file');const config=JSON.parse(fs.readFileSync(file,'utf8'));if(config.application!=='nest-library-api'||!/^[a-f0-9]{64}$/.test(config.token))throw new Error('Invalid API identity');this.token=config.token;this.enabled=config.enabled===true;}
    else{this.token=crypto.randomBytes(32).toString('hex');fs.writeFileSync(file,JSON.stringify({application:'nest-library-api',token:this.token}),{flag:'wx',mode:0o600});}
  }
@@ -22,14 +22,17 @@ class LocalAPI{
    if(req.method==='GET'&&url.pathname==='/api/status')result={application:'Nest Library',version:1,itemCount:library.count()};
    else if(req.method==='GET'&&url.pathname==='/api/items')result=library.queryPage({search:url.searchParams.get('search')||''},{offset:Number(url.searchParams.get('offset')||0),limit:Number(url.searchParams.get('limit')||200)});
    else if(req.method==='GET'&&url.pathname==='/api/folders')result=library.catalog().folders;
+   else if(req.method==='GET'&&url.pathname==='/api/capture/jobs'&&this.queue)result=this.queue.list();
    else if(req.method==='POST'){
     let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>30*1024*1024)throw new Error('Request body limit: 30 MiB');chunks.push(chunk);}const body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
-    if(url.pathname==='/api/capture')result=await this.capture.capture(body);
+    if(url.pathname==='/api/capture/jobs'&&this.queue)result=this.queue.enqueue(body);
+    else if(/^\/api\/capture\/jobs\/[a-f0-9-]{36}\/(retry|cancel)$/.test(url.pathname)&&this.queue){const [,id,action]=url.pathname.match(/^\/api\/capture\/jobs\/([a-f0-9-]{36})\/(retry|cancel)$/);result=this.queue[action](id);}
+    else if(url.pathname==='/api/capture')result=await this.capture.capture(body);
     else if(url.pathname==='/api/items/import'){if(!Array.isArray(body.paths)||body.paths.length>1000)throw new Error('Select at most 1000 files');result=library.importFiles(body.paths,{folderId:body.folderId||null,tags:body.tags||[]});}
     else if(url.pathname==='/api/items/update')result=library.updateItems(body.ids,body.patch);
     else if(url.pathname==='/api/folders/create')result=library.createFolder(body);
     else {send(404,{error:'Unknown API route'});return;}
-    await this.onChange(result);
+    if(!url.pathname.startsWith('/api/capture/jobs'))await this.onChange(result);
    }else{send(404,{error:'Unknown API route'});return;}
    send(200,result);
   }catch(error){send(400,{error:String(error.message).slice(0,2048)});}

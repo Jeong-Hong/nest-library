@@ -24,7 +24,7 @@ async function tagOperation(action, sources, target) {
 }
 (async () => {
   app = await _electron.launch({ executablePath: path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe'), args: [root], env });
-  page = await app.firstWindow(); page.setDefaultTimeout(10000);
+  page = await app.firstWindow();await page.waitForURL('app-ui://nest/index.html'); page.setDefaultTimeout(10000);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await waitFor(page,() => document.querySelectorAll('.item-card').length === 12);

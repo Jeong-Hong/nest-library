@@ -31,7 +31,7 @@ const errors = [], results = [], diagnostics = [];
 async function check(name, fn) { await fn(); results.push({ name, passed: true }); console.log('PASS ' + name); }
 async function main() {
   app = await _electron.launch({ executablePath: path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe'), args: [root], env });
-  page = await app.firstWindow(); page.setDefaultTimeout(10000);
+  page = await app.firstWindow();await page.waitForURL('app-ui://nest/index.html'); page.setDefaultTimeout(10000);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', message => { if (message.type() === 'error') diagnostics.push(message.text()); });
   page.on('requestfailed', request => diagnostics.push(request.url() + ': ' + request.failure()?.errorText));

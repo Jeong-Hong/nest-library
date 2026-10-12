@@ -1,0 +1,276 @@
+{
+  "version": "0.5.0",
+  "extensionVersion": "0.2.0",
+  "verifiedAt": "2026-10-12T03:18:21.562Z",
+  "passed": true,
+  "unit": {
+    "tests": 150,
+    "passed": 149,
+    "skipped": 1,
+    "skipReason": "Windows symlink creation permission unavailable"
+  },
+  "appUI": 63,
+  "browserFlows": 16,
+  "packagedUI": 14,
+  "regression": {
+    "verifiedAt": "2026-10-12T03:06:26.956Z",
+    "passed": true,
+    "unitTests": 150,
+    "performanceTests": 1,
+    "suites": [
+      {
+        "name": "unit",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 150,
+        "skipped": 1,
+        "elapsedMs": 10266.3634
+      },
+      {
+        "name": "performance",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 1,
+        "skipped": 0,
+        "elapsedMs": 5967,
+        "cases": 1
+      },
+      {
+        "name": "ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 67396,
+        "cases": 11
+      },
+      {
+        "name": "media",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 18831,
+        "cases": 3
+      },
+      {
+        "name": "extended-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 65120,
+        "cases": 4
+      },
+      {
+        "name": "search-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 26904,
+        "cases": 2
+      },
+      {
+        "name": "special-media",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 30878,
+        "cases": 7
+      },
+      {
+        "name": "library-tools",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 18529,
+        "cases": 3
+      },
+      {
+        "name": "large-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 3237,
+        "cases": 1
+      },
+      {
+        "name": "capture-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 13082,
+        "cases": 5
+      },
+      {
+        "name": "editing-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 71376,
+        "cases": 6
+      },
+      {
+        "name": "ai-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 33857,
+        "cases": 7
+      },
+      {
+        "name": "permanent-delete-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 32321,
+        "cases": 7
+      },
+      {
+        "name": "marquee-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 133443,
+        "cases": 7
+      }
+    ]
+  },
+  "browser": {
+    "passed": true,
+    "verifiedAt": "2026-10-12T03:15:57.597Z",
+    "personalProfilesUsed": false,
+    "userLibrariesUsed": false,
+    "browsers": [
+      {
+        "browser": "Edge",
+        "checks": [
+          "real extension action grants activeTab and native capture produces PNG",
+          "actual popup button stores bookmark, tags and folder through authenticated queue",
+          "actual popup current-screen button saves browser pixels",
+          "logged-in full-page pixels include footer and lazy image, restoring scroll and fixed header",
+          "real page drag crops only the selected region",
+          "actual image picker saves authenticated, public and inline images with page provenance",
+          "popup shows a failed download and retry completes the same durable job",
+          "popup cancels a running download without creating a library item"
+        ],
+        "passed": true,
+        "version": "155.0.4283.45",
+        "profileRemoved": true
+      },
+      {
+        "browser": "Chrome",
+        "checks": [
+          "real extension action grants activeTab and native capture produces PNG",
+          "actual popup button stores bookmark, tags and folder through authenticated queue",
+          "actual popup current-screen button saves browser pixels",
+          "logged-in full-page pixels include footer and lazy image, restoring scroll and fixed header",
+          "real page drag crops only the selected region",
+          "actual image picker saves authenticated, public and inline images with page provenance",
+          "popup shows a failed download and retry completes the same durable job",
+          "popup cancels a running download without creating a library item"
+        ],
+        "passed": true,
+        "version": "154.0.8037.98",
+        "profileRemoved": true
+      }
+    ]
+  },
+  "packaged": {
+    "selectionAndQueue": {
+      "passed": true,
+      "version": "0.5.0",
+      "packaged": true,
+      "results": [
+        {
+          "name": "normal click remains single selection; dragging from a card selects intersecting cards",
+          "passed": true
+        },
+        {
+          "name": "Ctrl toggles intersecting cards and Shift adds without losing prior selection",
+          "passed": true
+        },
+        {
+          "name": "Escape during drag restores the previous selection and removes the rectangle",
+          "passed": true
+        },
+        {
+          "name": "grid, waterfall and list rubber-band selection work with virtualized offscreen cards",
+          "passed": true
+        },
+        {
+          "name": "dragging near the viewport edge scrolls and selects beyond the initially rendered rows",
+          "passed": true
+        },
+        {
+          "name": "app queue shows durable saving, real image analysis and automation settings",
+          "passed": true
+        },
+        {
+          "name": "queue results and imported files survive an isolated app restart",
+          "passed": true
+        }
+      ],
+      "errors": [],
+      "userLibraryUsed": false
+    },
+    "permanentDeletion": {
+      "passed": true,
+      "packaged": true,
+      "results": [
+        {
+          "name": "trash keeps image and text vectors; restoration reuses them",
+          "passed": true
+        },
+        {
+          "name": "Delete key opens a confirmation that can be canceled without losing files or vectors",
+          "passed": true
+        },
+        {
+          "name": "confirmed deletion removes one owned image, its vectors and undo history",
+          "passed": true
+        },
+        {
+          "name": "empty trash covers items outside current search and disables controls afterward",
+          "passed": true
+        },
+        {
+          "name": "restart preserves permanent deletion without deleting the remaining library",
+          "passed": true
+        },
+        {
+          "name": "startup resumes a durable deletion intent and preserves the original imported source",
+          "passed": true
+        },
+        {
+          "name": "deleting all files and classifications leaves the library empty after restart",
+          "passed": true
+        }
+      ],
+      "errors": []
+    }
+  },
+  "isolation": {
+    "originalEagleUsed": false,
+    "userLibraryUsed": false,
+    "personalBrowserProfileUsed": false,
+    "liveAIInferenceRepeated": false,
+    "previous100kImageFixtureRecreated": false
+  },
+  "verificationNotes": [
+    "Initial UI launch navigation race fixed by waiting for app URL, then failed suites rerun successfully.",
+    "Permanent deletion package test updated from fixed 0.4.0 path to current package version and awaits visible confirmation dialog.",
+    "Final queue capacity fix verified by final 150-test unit run and packaged selection/queue test.",
+    "Browser action was triggered using CDP Extensions API in fresh profiles; native toolbar/context-menu manual clicks are outside this test.",
+    "Final running cancellation releases its stored request body; Unicode payload pressure uses byte length."
+  ]
+}

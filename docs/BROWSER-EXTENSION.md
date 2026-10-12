@@ -1,77 +1,49 @@
-# Nest Library 브라우저 수집 확장
+# Nest Library 브라우저 수집 확장 0.2.0
 
-이 확장은 새로 작성한 Manifest V3 패키지이며 독립 Nest Library API v1과 연결한다. Eagle 확장, 기존 Eagle 설정, 브라우저 프로필을 읽거나 가져오지 않는다. Eagle 브라우저 확장/API와 호환된다는 의미가 아니다. 앱이 켜져 있고 로컬 API를 사용자가 켠 동안만 수집할 수 있다.
+Nest Library 0.5.0의 수집 대기열과 연결하는 Chrome/Edge용 확장입니다. 앱을 실행하고 로컬 API를 켠 동안 자료를 저장합니다.
 
-## 수동 설치와 연결
+## 설치와 업데이트
 
-1. Nest Library에서 로컬 API 연결 화면을 열고 API를 켠다. 화면의 실제 주소와 연결 토큰을 복사한다. 기본 주소는 `http://127.0.0.1:41597`이며 포트가 다르면 앱에 표시된 주소를 사용한다.
-2. Chrome 123 이상에서 주소창에 `chrome://extensions`를 입력한다. 개발자 모드를 켜고 **압축해제된 확장 프로그램을 로드합니다**를 선택한다.
-3. `manifest.json`이 들어 있는 프로젝트의 `browser-extension` 폴더를 선택한다. 기본 프로젝트 경로는 `D:\Projects\EagleReplica\browser-extension`이다. Chrome의 일반 확장 아이콘이 생긴다. 자동 프로필 설치·레지스트리 등록·기존 확장 수정은 하지 않는다. 이 방식은 [Chrome의 로컬 확장 설치 안내](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world)를 따른다.
-4. 확장의 **설정**에서 앱 주소와 토큰만 입력하고 **설정 저장 → 연결 확인**을 누른다. `Bearer ` 접두사는 입력하지 않는다. 연결 확인은 입력 중인 값도 확인할 수 있으므로, 수집 전에 저장까지 마친다.
-5. HTTP/HTTPS 페이지에서 확장을 열어 저장 폴더와 태그를 고르고 수집한다. 태그는 쉼표로 구분한다. 페이지의 이미지/링크를 우클릭해서도 수집할 수 있다. 우클릭 수집은 팝업에서 마지막으로 지정한 폴더·태그를 사용한다.
+1. start-packaged.cmd로 새 앱을 실행하고 **브라우저·API 연동**에서 API를 시작합니다. 실제 주소와 연결 토큰을 복사합니다.
+2. Chrome의 chrome://extensions 또는 Edge의 edge://extensions에서 개발자 모드를 켜고 **압축해제된 확장 로드**로 D:\Projects\EagleReplica\browser-extension을 선택합니다.
+3. 확장 **설정**에서 앱 주소·토큰을 입력하고 **설정 저장 → 연결 확인**을 누릅니다. 기본 주소는 http://127.0.0.1:41597이며 앱의 실제 주소를 우선합니다. 토큰에 Bearer 접두사를 붙이지 않습니다.
+4. HTTP/HTTPS 페이지에서 확장 아이콘을 직접 누른 뒤 폴더·태그를 고르고 수집합니다. 태그는 쉼표로 구분합니다.
 
-Edge에서는 확장 관리 화면의 개발자 모드와 **압축 풀린 확장 로드**로 같은 폴더를 선택할 수 있다. [Microsoft의 sideload 안내](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading) 참조. 개인 Chrome/Edge 프로필에 설치한 것은 아니며, 별도 임시 Edge 프로필의 실기 결과는 아래에 기록했다.
+이전 확장을 설치했다면 앱을 종료하고 새 버전으로 다시 실행한 뒤 확장 관리 화면에서 **새로고침**을 누릅니다. 권한 변경 안내의 scripting은 현재 탭에서 영역 선택·이미지 탐색을 수행하는 권한입니다. 스토어에는 게시하지 않았습니다. [Chrome 설치 안내](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world), [Edge 설치 안내](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading).
 
-## 수집 방식과 실제 차이
+## 수집 버튼
 
-| 동작 | 확장이 보내는 요청 | 로그인·페이지 상태 |
+| 버튼 | 저장 내용 | 사용 방법·범위 |
 |---|---|---|
-| 북마크 저장 | `mode: bookmark`, 현재 HTTP/HTTPS 주소·제목 | 주소와 제목만 저장한다. 페이지 내용을 복사하지 않는다. 앱의 현재 북마크 포맷은 텍스트 파일+URL metadata이다. |
-| 현재 화면 PNG | 사용자가 연 탭의 `captureVisibleTab` → `mode: image`, PNG data URL | 현재 보이는 영역의 픽셀을 캡처한다. 브라우저에 표시된 로그인·스크롤·동적 화면이 이미지에 반영된다. 쿠키/로그인 데이터를 전달하는 것은 아니다. |
-| 페이지 전체 캡처 | `mode: screenshot`, 현재 주소·제목 | 앱이 주소를 별도 세션에서 다시 연다. 사용자 Chrome/Edge의 쿠키·로그인·현재 DOM·스크롤 상태는 공유되지 않는다. 로그인 페이지, SPA 상태, lazy loading, 무한 스크롤은 원래 화면과 다를 수 있다. 앱의 캡처 provider가 필요하다. |
-| 우클릭 이미지 저장 | `mode: download`, `srcUrl` | 앱이 URL을 다운로드한다. 브라우저 쿠키·referrer는 보내지 않으므로 인증/핫링크 제한 사이트는 실패하거나 다른 응답을 줄 수 있다. `blob:`/`data:` URL은 지원하지 않으며 현재 화면 PNG를 사용할 수 있다. |
-| 우클릭 링크 북마크 | `mode: bookmark`, `linkUrl`, 대상 호스트를 제목으로 사용 | 링크가 가리키는 주소를 저장한다. 링크 텍스트와 대상 페이지 제목을 읽는 DOM 스크립트는 없다. |
+| 북마크 저장 | 주소·제목과 TXT 복사본 | 현재 페이지 주소, 지정한 폴더·태그 저장 |
+| 현재 화면 PNG | 지금 보이는 화면 | 현재 탭의 로그인·스크롤 상태 반영 |
+| 현재 탭 전체 캡처 | 탭을 스크롤하며 합친 PNG | 완료·실패 시 스크롤 위치와 숨긴 고정 요소 복원 |
+| 선택 영역 캡처 | 드래그 사각형의 PNG | 팝업이 닫히면 페이지에서 드래그. Esc/취소로 중단 |
+| 페이지 이미지 모으기 | 고른 이미지들 | 이미지·이미지 링크·CSS 배경 후보 최대 200개. 체크 후 선택 이미지 저장 |
+| 주소를 다시 열어 캡처 | 앱 별도 세션의 화면 | 브라우저의 쿠키·로그인·현재 DOM은 공유하지 않음 |
 
-Chrome의 [captureVisibleTab 문서](https://developer.chrome.com/docs/extensions/reference/api/tabs#method-captureVisibleTab)는 **보이는 영역**을 캡처하는 API로 정의한다. 확장은 `activeTab`을 사용하고, 캡처 전후 활성 탭이 달라지면 이미지를 보내지 않는다. 임의 페이지 스크립트 주입, `<all_urls>`, `tabs`, `scripting`, `cookies`, `downloads`, `notifications` 권한은 요청하지 않는다.
+이미지/링크 우클릭 수집은 마지막으로 고른 폴더·태그를 사용합니다. 우클릭 이미지는 앱에서 HTTP/HTTPS URL을 다운로드하므로 브라우저 인증이 필요하면 이미지 모으기나 영역 캡처를 사용합니다.
 
-확장 요청의 PNG는 디코딩 크기 최대 **20 MiB**, POST JSON은 UTF-8 최대 **30 MiB**이다. 북마크/다운로드/서버 캡처 주소는 credentials 없는 HTTP/HTTPS만 허용한다. 현재 화면 수집도 HTTP/HTTPS 페이지로 제한했다. 이미지 다운로드 크기와 지원 형식, 전체 캡처 provider의 추가 제한은 앱에서 다시 검사한다.
+전체 캡처 제한은 **CSS 높이 12,000px·20MP·30화면·생성 PNG20MiB**입니다. 긴 페이지는 앞부분임을 제목·진행 메시지에 표시합니다. 초기 높이를 기준으로 하므로 계속 늘어나는 무한 스크롤, 변하는 광고, 교차 출처 iframe까지 동일한 결과를 보장하지 않습니다. 탭·주소·창 크기가 바뀌면 중단합니다. 캡처 간격은 최소 600ms입니다.
 
-오류는 팝업에 표시하고 우클릭 결과는 확장 배지 `OK`/`!`와 팝업의 최근 수집 메시지로 확인할 수 있다. 중복이면 이미 있는 자료라고 표시하고, 가져오기 실패를 저장 성공으로 표시하지 않는다. 응답이 25초를 넘으면 요청 대기를 중단한다. 이미 앱에서 처리 중일 수 있으므로 자동 재시도 없이 앱에서 저장 결과를 확인해야 한다.
+이미지 모으기는 현재 DOM의 후보를 읽으며 모든 lazy 이미지를 자동으로 끝까지 로드하지 않습니다. 같은 출처의 로그인 이미지와 data:/blob: 이미지는 브라우저에서 읽을 수 있으면 **PNG로 변환**합니다. JPEG 원본 인코딩·EXIF·GIF 애니메이션은 이 경로에서 보존하지 않습니다. 교차 출처 읽기가 막힌 공개 HTTP/HTTPS 이미지는 앱 다운로드를 시도하며 원래 파일 형식을 유지합니다. CORS·인증·핫링크 제한에 따라 실패할 수 있습니다. 페이지·이미지 출처 URL은 자료 URL/메모에 남깁니다.
 
-## 연결·보관 경계
+## 결과와 재시도
 
-확장 host permission은 `http://127.0.0.1/*` 하나다. 옵션은 정확한 `http://127.0.0.1[:port]` origin만 허용하고 HTTPS, `localhost`, IPv6, 사용자명/비밀번호, 경로, query, fragment, 외부 호스트, 다른 IP 표현을 거부한다. API fetch는 `redirect:error`, `credentials:omit`, `cache:no-store`, `referrerPolicy:no-referrer`로 실행한다.
+팝업 아래와 앱 상단 **수집 대기열**에서 대기·진행·완료·실패·취소를 확인합니다. 완료 시 새 자료와 중복 수를 표시합니다. 실패는 **다시 시도**, 대기/진행은 **취소**를 누릅니다. 저장이 이미 확정된 자료는 취소 요청과 경합해도 저장 완료로 표시합니다.
 
-주소와 토큰은 `chrome.storage.local.nestConnection`에 저장하고 sync로 옮기지 않는다. `setAccessLevel(TRUSTED_CONTEXTS)`로 확장 내부 접근만 허용한다. 토큰은 API의 `Authorization: Bearer <사용자 토큰>` 헤더에만 쓰며 URL/본문/페이지/로그에 넣지 않는다. 웹 페이지 content script 자체가 없다. 옵션 토큰 입력은 password 필드이고, 연결 설정 삭제는 주소·토큰·최근 결과·기본 폴더/태그를 해당 확장의 local storage에서 지운다. [Chrome Storage 접근 수준 설명](https://developer.chrome.com/docs/extensions/reference/api/storage#method-StorageArea-setAccessLevel) 참조.
+요청을 SQLite에 먼저 기록합니다. 재시작 시 대기는 이어 처리하고, 종료 순간 실행 중이던 항목은 실패·재시도 가능으로 바꿉니다. 실패를 포함한 미완료는 최대 **128개·128MiB**, 완료/취소 기록은 최근 **100개**입니다. 미완료 항목을 모두 표시하며 완료하면 이미지 요청 본문을 비웁니다. 확장의 준비 기록은 최근 30개입니다.
 
-팝업→worker 메시지도 같은 확장 ID의 `popup.html`에서 온 경우만 받는다. 탭 ID만 받아 Chrome의 탭 정보를 다시 확인하며 팝업이 전달한 임의 페이지 URL로 수집하지 않는다. 서버 오류에 토큰이 포함되면 화면용 메시지에서 지운다. 토큰 저장소는 브라우저가 관리하는 로컬 보관이며 암호화된 금고라는 보장은 하지 않는다.
+앱은 저장 후 이미지 분석 진행·실패 수와 AI 자동 태깅/색인 설정을 함께 표시합니다. AI 진행은 앱 전체 작업 기준입니다. 저장 완료가 AI 분석 완료를 뜻하지는 않습니다. 자동 처리는 모델 설정에서 켭니다.
 
-## API 계약
+## 연결·API·검증
 
-모든 요청에 Bearer Authorization이 필요하다. 서버는 `chrome-extension://[a-p]{32}` Origin을 허용한다. 확장이 Origin을 임의 문자열로 설정하지 않으며, 서버와 브라우저가 처리한다. 다음은 응답 envelope 없이 직접 JSON을 반환하는 API v1 계약이다.
+API는 127.0.0.1과 Bearer 인증을 사용합니다. 토큰은 확장 자체 chrome.storage.local에 보관하며 sync·페이지·URL·본문으로 보내지 않습니다. 연결 설정 삭제로 지울 수 있습니다. 페이지 도구는 사용자 동작 후 임시 주입합니다.
 
-| 경로 | 응답/입력 | 확장 사용 |
-|---|---|---|
-| `GET /api/status` | `{application:"Nest Library",version:1,itemCount:number}` | 연결 확인과 수집 전 앱 identity 확인 |
-| `GET /api/folders` | `{id,name,parentId,...}[]` | 팝업 폴더 선택 |
-| `GET /api/items` | 앱의 페이지별 item query | 현재 확장은 호출하지 않음 |
-| `POST /api/capture` | 아래 JSON → `{added:[],duplicates:[],skipped:[]}` | 실제 저장 요청 |
+권한은 activeTab·scripting·contextMenus·storage와 http://127.0.0.1/*입니다. 모든 사이트 접근이나 쿠키 조회 권한을 요구하지 않습니다. 팝업 발신자와 페이지 응답의 요청 ID·탭 ID·최상위 프레임을 검사합니다. 정확한 http://127.0.0.1[:port] 주소만 허용하고 외부 주소·리디렉션은 거부합니다.
 
-```json
-{
-  "mode": "bookmark",
-  "url": "https://example.com/reference",
-  "title": "Reference",
-  "tags": ["참고"],
-  "folderId": null
-}
-```
+기존 POST /api/capture를 유지합니다. 확장은 인증된 GET/POST /api/capture/jobs와 POST /api/capture/jobs/<id>/retry 또는 /cancel을 사용합니다. 동일 라이브러리의 같은 requestId는 기존 작업을 반환합니다. 다른 라이브러리의 작업은 조회·재시도할 수 없습니다.
 
-mode는 `bookmark`, `download`, `screenshot`, `image`이다. `image`는 추가로 `imageData: "data:image/png;base64,..."`를 보낸다. popup은 URL/제목을 현재 탭에서 읽고 `visible` UI 동작을 worker에서 `image` API 요청으로 바꾼다. 확장 폴더 선택은 실제 서버의 폴더 ID를 사용한다. API 토큰을 바꾸면 확장 설정에도 새 토큰을 저장해야 한다.
+Chrome 154.0.8037.98와 Edge 155.0.4283.45에서 자체 페이지·새 프로필·테스트 쿠키·새 라이브러리로 각각 8개 흐름을 확인했습니다. CDP의 확장 로드/action API로 실제 activeTab 권한을 부여하고 팝업 버튼·페이지 선택 UI를 조작했습니다. 이전 headless 권한 오류를 해결했습니다. 개인 프로필에 설치하거나 네이티브 툴바/우클릭 메뉴를 수동으로 누른 검증은 아닙니다. 우클릭 등록·콜백은 단위 검사로 검증했습니다.
 
-## 검증과 남은 사항
-
-`node --test test/browser-extension.test.cjs`로 정적 JS 문법, manifest 권한, 옵션의 주소/토큰 검증, Bearer 요청, API identity 확인, image/body 제한, HTTP 오류/중복/실패 안내, popup/options DOM 처리, 현재 탭 PNG와 서버 캡처 분기, context menu 라우팅, 외부 메시지 거부, 탭 변경 중단을 검증한다. mock chrome/fetch만 사용해 실제 브라우저 프로필·웹 페이지·사용자 라이브러리에 접근하지 않는다.
-
-2026-10-11 설치된 **Edge 155.0.4283.45**를 새 `work/test-fixtures/extension-live-*/browser-profile`에서 headless로 실행해 다음을 실제 확인했다. 테스트는 자체 HTTP 화면·새 Library·CaptureService·LocalAPI만 사용했고 개인 프로필·클립보드·Eagle·기존 자료를 읽거나 바꾸지 않았다. 임시 브라우저와 서버를 종료하고 프로필·테스트 라이브러리를 삭제했다.
-
-- `--load-extension`/`--disable-extensions-except`로 MV3 worker 로드
-- 확장 자체 local storage의 테스트 토큰과 Bearer API 상태 조회
-- 실제 worker 북마크 요청 → 인증된 LocalAPI → 새 Library의 제목·URL·TXT 저장
-- 실제 browser POST의 `chrome-extension://<id>` Origin과 일치하는 CORS 응답, 별도 OPTIONS preflight
-
-현재 화면 PNG의 실기 검증은 **막힘**으로 기록했다. headless에서 `chrome.action.openPopup()` API를 호출해도 toolbar 사용자 클릭의 `activeTab` grant가 생기지 않았고, 실제 `captureVisibleTab`은 `Either the '<all_urls>' or 'activeTab' permission is required` 오류를 반환했다. 권한을 확대하거나 개인 프로필을 변경하지 않았다. [Chrome activeTab 문서](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)의 사용자 동작으로 확장을 실행하는 방식에 따라, 실제 툴바 클릭 후 PNG 저장은 수동 확인이 필요하다. 이 오류를 저장 성공으로 표시하지 않는다.
-
-선택적 실기 스크립트는 `node test/browser-extension-live.test.cjs`이며 `NEST_LIVE_PROJECT`로 이 프로젝트 경로를 지정할 수 있다. 이 PC 검증은 `D:\Projects\EagleReplica`를 지정했다. 결과는 `work/verification/browser-extension-live-results.json`에 남고, `status: blocked`와 통과한 개별 검증을 함께 기록한다. 최초 worker 로드가 실패하면 8초 내 막힘을 보고하며 브라우저 정책 우회·다운로드·개인 프로필 변경을 시도하지 않는다. 전체 수행은 28초 제한이다.
-
-실제 사용자 클릭으로 열린 팝업·우클릭 메뉴·Chrome 실행·서비스 worker 장시간 생명주기·현재 화면 PNG·브라우저 전체 페이지 캡처 연동은 추가 확인이 필요하다. 설치 패키지는 수동 로드 준비 상태이며 Chrome Web Store/Edge Add-ons에 게시하지 않았다. [Playwright 공식 확장 테스트 안내](https://playwright.dev/docs/chrome-extensions)는 일부 branded Chrome/Edge의 확장 로드 플래그 제한을 설명하므로, 이 Edge 버전의 성공을 다른 설치본에도 적용한다고 가정하지 않는다.
+npm run test:browser로 재현합니다. 테스트 확장 디버깅 플래그는 새 임시 프로필에만 쓰며 일반 실행 설정에 적용하지 않습니다. 검사 후 브라우저·서버를 종료하고 해당 프로필을 삭제합니다. [0.5.0 검증과 제한](BROWSER-COLLECTOR-0.5.0.md)을 확인하세요.

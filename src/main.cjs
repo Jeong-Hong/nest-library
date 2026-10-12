@@ -17,6 +17,7 @@ const { AIService } = require('./ai.cjs');
 const { readClipboardCapture } = require('./clipboard.cjs');
 const { WorkerPool } = require('./worker-pool.cjs');
 const { AnalysisQueue } = require('./analysis-queue.cjs');
+const { CaptureQueue } = require('./capture-queue.cjs');
 
 const codeRoot = path.resolve(__dirname, '..');
 const identity = JSON.parse(fs.readFileSync(path.join(codeRoot, '.project-identity.json'), 'utf8'));
@@ -51,12 +52,12 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'thumb', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'preview', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
-let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, backgroundPool, analysisQueue;
+let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, backgroundPool, analysisQueue,captureQueue;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 const uiRoot = path.join(codeRoot, 'ui');
 const pdfViewerOrigin = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' media: thumb: preview: data: blob:; media-src media: blob:; font-src 'self' media:; frame-src media:; connect-src 'self' media: blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'";
-const uiFiles = new Set(['index.html','app.css','app.js','ai-ui.js','ai.css','virtual-layout.js','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
+const uiFiles = new Set(['index.html','app.css','app.js','ai-ui.js','ai.css','virtual-layout.js','marquee.js','capture-queue-ui.js','preview3d.js',...['three.module.js','three.core.js','OBJLoader.js','STLLoader.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js','SkeletonUtils.js'].map(name=>'vendor/'+name)]);
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 function mediaFile(id) {
@@ -213,6 +214,10 @@ function registerIPC() {
   handle('redoMetadata',()=>changeMetadataHistory('after'));
   handle('setAnnotations',(id,annotations)=>library.setAnnotations(id,annotations));
   handle('capture',async value=>analyzeImported(await captureService.capture(value)));
+  handle('captureJobs',()=>captureQueue.list());
+  handle('captureEnqueue',value=>captureQueue.enqueue(value));
+  handle('captureRetry',id=>captureQueue.retry(id));
+  handle('captureCancel',id=>captureQueue.cancel(id));
   handle('pasteClipboard',async()=>analyzeImported(await captureService.capture(await readClipboardCapture(clipboard,nativeImage))));
   handle('findSimilar',async options=>{
     const settings=options||{};if(settings.analyze){const pending=library.db.prepare("SELECT data FROM assets WHERE trashedAt IS NULL AND (kind='image' OR ext='psd') AND json_extract(data,'$.perceptualHash') IS NULL LIMIT 200").all().map(row=>JSON.parse(row.data));for(const item of pending){try{const metadata=await backgroundPool.run('inspect',{root:library.root,itemId:item.id},5);library.refresh();library.updateMediaMetadata(item.id,metadata);}catch{}}}
@@ -242,7 +247,7 @@ function registerIPC() {
   handle('listBackups', () => backupManager.list());
   handle('createBackup', () => backupManager.create(library));
   handle('restoreBackup', id => {
-    if(aiService?.busy()||analysisQueue.running.size||backgroundPool.stats().active)throw new Error('진행 중인 분석·가져오기 작업이 끝난 뒤 복구해 주세요.');
+    if(captureQueue?.active||aiService?.busy()||analysisQueue.running.size||backgroundPool.stats().active)throw new Error('진행 중인 분석·가져오기 작업이 끝난 뒤 복구해 주세요.');
     const restored=backupManager.restore(id),relative=path.relative(dataRoot,restored.root).replace(/\\/g,'/');
     const settings=path.join(dataRoot,'library-location.json'),temporary=path.join(dataRoot,'library-location-'+crypto.randomUUID()+'.tmp');assertOrdinaryPath(settings);
     try{fs.writeFileSync(temporary,JSON.stringify({application:'nest-library-location',relative}),{flag:'wx'});fs.renameSync(temporary,settings);}catch(error){restored.close();throw error;}finally{if(fs.existsSync(temporary))fs.unlinkSync(temporary);}
@@ -300,7 +305,8 @@ app.whenReady().then(async () => {
   let deletionRecoveryError;
   try{aiService.guard();const recovered=await backgroundPool.run('permanentlyDelete',{root:library.root,dbFile:aiService.dbFile,recover:true},20);library.refresh();for(const identity of recovered.cacheIdentities)await thumbnailCache.remove(identity);}catch(error){deletionRecoveryError=error.message;}
   analysisQueue=new AnalysisQueue(()=>library,backgroundPool,{onChanged:scheduleAnalysisChanged,onAnalyzed:(item,target)=>aiService.imported({added:[item]},target)});
-  localAPI=new LocalAPI(dataRoot,()=>library,captureService,async result=>{await analyzeImported(result);notifyChanged();});
+  captureQueue=new CaptureQueue(dataRoot,()=>library,captureService,{onSaved:async result=>{await analyzeImported(result);notifyChanged();},processing:()=>({autoTag:aiService.config.autoTag,autoIndex:aiService.config.autoIndex,job:aiService.job?{action:aiService.job.action,total:aiService.job.total,done:aiService.job.completed,failed:aiService.job.failed}:null})});
+  localAPI=new LocalAPI(dataRoot,()=>library,captureService,async result=>{await analyzeImported(result);notifyChanged();},captureQueue);
   if(localAPI.enabled)try{await localAPI.start();}catch(error){apiError=String(error.message);}
   registerProtocols(); registerIPC();
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
@@ -316,4 +322,4 @@ app.whenReady().then(async () => {
   analysisQueue.resumePending();
 }).catch(error => { fs.writeFileSync(path.join(dataRoot, 'startup-error.log'), error.stack || String(error)); app.quit(); });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => {clearTimeout(analysisNotifyTimer);analysisQueue?.close();backgroundPool?.close().catch(()=>{});aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});
+app.on('will-quit', () => {clearTimeout(analysisNotifyTimer);captureQueue?.close();analysisQueue?.close();backgroundPool?.close().catch(()=>{});aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});

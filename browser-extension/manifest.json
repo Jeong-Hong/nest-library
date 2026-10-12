@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Nest Library Collector",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minimum_chrome_version": "123",
   "description": "웹 북마크, 이미지와 화면을 독립 Nest Library에 저장합니다.",
-  "permissions": ["activeTab", "contextMenus", "storage"],
+  "permissions": ["activeTab", "contextMenus", "storage", "scripting"],
   "host_permissions": ["http://127.0.0.1/*"],
   "background": { "service_worker": "worker.js" },
   "action": { "default_title": "Nest Library에 저장", "default_popup": "popup.html" },

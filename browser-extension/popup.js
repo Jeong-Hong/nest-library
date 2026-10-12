@@ -1,50 +1,17 @@
-(function () {
-  'use strict';
-  document.addEventListener('DOMContentLoaded', async () => {
-    const Core = NestExtension, client = Core.createClient(chrome, fetch);
-    const byId = id => document.getElementById(id);
-    const buttons = ['save-bookmark', 'save-visible', 'save-screenshot'].map(byId);
-    const status = byId('connection-status'), captureStatus = byId('capture-status');
-    let tab, ready = false, busy = false;
-    const refreshButtons = () => buttons.forEach(button => { button.disabled = !ready || busy; });
-    byId('open-options').addEventListener('click', () => chrome.runtime.openOptionsPage().catch(() => { status.textContent = '확장 관리 화면에서 연결 설정을 열어 주세요.'; }));
-    for (const button of buttons) button.addEventListener('click', async () => {
-      if (!ready || busy) return;
-      busy = true; refreshButtons(); captureStatus.className = 'status result'; captureStatus.textContent = '저장 중…';
-      try {
-        const defaults = { tags: Core.parseTags(byId('tags').value), folderId: Core.checkedFolder(byId('folder').value) };
-        await chrome.storage.local.set({ [Core.DEFAULTS_KEY]: defaults });
-        const response = await chrome.runtime.sendMessage({ action: 'collect', mode: button.dataset.mode, tabId: tab.id, ...defaults });
-        if (!response?.ok) throw new Error(response?.message || '저장 결과를 확인할 수 없어요.');
-        captureStatus.textContent = Core.safeMessage(response.message); captureStatus.className = 'status result success';
-      } catch (error) { captureStatus.textContent = Core.safeMessage(error.message); captureStatus.className = 'status result error'; }
-      finally { busy = false; refreshButtons(); }
-    });
-    try {
-      await client.restrictStorage();
-      const stored = await chrome.storage.local.get([Core.DEFAULTS_KEY, Core.RESULT_KEY]);
-      const defaults = stored[Core.DEFAULTS_KEY] || {};
-      byId('tags').value = Core.checkedTags(defaults.tags || []).join(', ');
-      if (stored[Core.RESULT_KEY]?.message) byId('last-result').textContent = `최근 수집: ${Core.safeMessage(stored[Core.RESULT_KEY].message)}`;
-      [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!tab || !Number.isInteger(tab.id)) throw new Error('현재 웹 페이지에서 확장을 열어 주세요.');
-      const url = Core.checkedURL(tab.url);
-      byId('page-title').textContent = String(tab.title || new URL(url).hostname).slice(0, 255);
-      byId('page-url').textContent = url;
-      await client.status();
-      const folders = await client.folders();
-      const mappings = new Map(folders.map(folder => [folder.id, folder]));
-      for (const folder of folders) {
-        let parent = folder.parentId, depth = 0;
-        const visited = new Set([folder.id]);
-        while (parent && mappings.has(parent) && !visited.has(parent) && depth < 12) { visited.add(parent); depth++; parent = mappings.get(parent).parentId; }
-        const option = document.createElement('option'); option.value = folder.id; option.textContent = `${'　'.repeat(depth)}${folder.name}`; byId('folder').appendChild(option);
-      }
-      const selected = Core.checkedFolder(defaults.folderId);
-      byId('folder').value = selected && mappings.has(selected) ? selected : '';
-      status.textContent = 'Nest Library 연결됨'; status.className = 'status success'; ready = true;
-      await chrome.action.setBadgeText({ tabId: tab.id, text: '' });
-    } catch (error) { status.textContent = Core.safeMessage(error.message); status.className = 'status error'; }
-    finally { refreshButtons(); }
-  });
+(function(){
+ 'use strict';document.addEventListener('DOMContentLoaded',async()=>{
+  const Core=NestExtension,client=Core.createClient(chrome,fetch),byId=id=>document.getElementById(id),buttons=['save-bookmark','save-visible','save-screenshot','save-region','save-images','save-server'].map(byId).filter(Boolean),status=byId('connection-status'),captureStatus=byId('capture-status');let tab,ready=false,busy=false,queueBusy=false,queueSignature='';
+  const refreshButtons=()=>buttons.forEach(button=>button.disabled=!ready||busy);
+  const send=async message=>{const value=await chrome.runtime.sendMessage(message);if(!value?.ok)throw new Error(value?.message||'확장 요청에 실패했습니다.');return value;};
+  byId('open-options').addEventListener('click',()=>chrome.runtime.openOptionsPage().catch(()=>status.textContent='확장 관리 화면에서 연결 설정을 열어 주세요.'));
+  async function queue(){if(queueBusy||!byId('queue-list'))return;queueBusy=true;try{const value=await send({action:'queue-status'}),list=byId('queue-list'),signature=JSON.stringify(value);if(signature===queueSignature)return;queueSignature=signature;list.replaceChildren();const ai=value.processing||{};byId('queue-summary').textContent='자동 태깅 '+(ai.autoTag?'켜짐':'꺼짐')+' · 자동 색인 '+(ai.autoIndex?'켜짐':'꺼짐')+(ai.job?' · AI 처리 '+ai.job.done+'/'+ai.job.total:'');
+   const jobs=[...(value.preparations||[]).filter(j=>!j.serverId).map(j=>({...j,kind:'preparation'})),...(value.jobs||[]).map(j=>({...j,kind:'server'}))].sort((a,b)=>String(b.created).localeCompare(String(a.created))).slice(0,20),labels={preparing:'캡처·전송 중',selecting:'웹 페이지에서 선택 대기',queued:'저장 대기',running:'저장 중',saved:'저장 완료',failed:'실패',cancelled:'취소됨'};
+   if(!jobs.length)list.textContent='수집 기록이 없습니다.';
+   for(const job of jobs){const row=document.createElement('article'),name=document.createElement('strong'),text=document.createElement('p');row.className='queue-item';name.textContent=job.title||'수집 자료';text.textContent=(job.kind==='preparation'&&job.state==='queued'?'전송 완료':labels[job.state]||job.state)+(job.total?' · '+job.done+'/'+job.total:'')+(job.result?' · 새 자료 '+job.result.added+' · 중복 '+job.result.duplicates:'')+(job.analysis?.total?' · 이미지 분석 '+job.analysis.done+'/'+job.analysis.total:'');row.append(name,text);if(job.error||job.warning){const reason=document.createElement('p');reason.textContent=job.error||job.warning;reason.className='queue-error';row.append(reason);}for(const action of job.state==='failed'?['retry','cancel']:['queued','running','preparing','selecting'].includes(job.state)?['cancel']:[]){const control=document.createElement('button');control.textContent=action==='retry'?'다시 시도':'취소';control.className='quiet';control.addEventListener('click',async()=>{control.disabled=true;try{await send({action:'queue-action',kind:job.kind,id:job.id,operation:action});await queue();}catch(e){captureStatus.textContent=e.message;}finally{control.disabled=false;}});row.append(control);}list.append(row);}
+  }catch(e){byId('queue-summary').textContent=Core.safeMessage(e.message);}finally{queueBusy=false;}}
+  byId('queue-refresh')?.addEventListener('click',queue);
+  for(const button of buttons)button.addEventListener('click',async()=>{if(!ready||busy)return;busy=true;refreshButtons();captureStatus.className='status result';captureStatus.textContent='수집 준비 중…';try{const defaults={tags:Core.parseTags(byId('tags').value),folderId:Core.checkedFolder(byId('folder').value)};await chrome.storage.local.set({[Core.DEFAULTS_KEY]:defaults});const response=await send({action:'collect',mode:button.dataset.mode,tabId:tab.id,...defaults});captureStatus.textContent=Core.safeMessage(response.message);captureStatus.className='status result success';await queue();if(['region','images'].includes(button.dataset.mode))window.close();}catch(e){captureStatus.textContent=Core.safeMessage(e.message);captureStatus.className='status result error';}finally{busy=false;refreshButtons();}});
+  try{await client.restrictStorage();const stored=await chrome.storage.local.get([Core.DEFAULTS_KEY,Core.RESULT_KEY]),defaults=stored[Core.DEFAULTS_KEY]||{};byId('tags').value=Core.checkedTags(defaults.tags||[]).join(', ');if(stored[Core.RESULT_KEY]?.message)byId('last-result').textContent='최근 수집: '+Core.safeMessage(stored[Core.RESULT_KEY].message);[tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab||!Number.isInteger(tab.id))throw new Error('현재 웹 페이지에서 확장을 열어 주세요.');const url=Core.checkedURL(tab.url);byId('page-title').textContent=String(tab.title||new URL(url).hostname).slice(0,255);byId('page-url').textContent=url;await client.status();const folders=await client.folders(),mappings=new Map(folders.map(f=>[f.id,f]));for(const folder of folders){let parent=folder.parentId,depth=0;const visited=new Set([folder.id]);while(parent&&mappings.has(parent)&&!visited.has(parent)&&depth<12){visited.add(parent);depth++;parent=mappings.get(parent).parentId;}const option=document.createElement('option');option.value=folder.id;option.textContent='　'.repeat(depth)+folder.name;byId('folder').append(option);}byId('folder').value=folders.some(f=>f.id===defaults.folderId)?defaults.folderId:'';status.textContent='Nest Library에 연결되었습니다.';status.className='status success';ready=true;refreshButtons();await queue();if(byId('queue-list')){const timer=setInterval(queue,1200);window.addEventListener('unload',()=>clearInterval(timer));}}
+  catch(e){status.textContent=Core.safeMessage(e.message);status.className='status error';refreshButtons();}
+ });
 })();

@@ -21,11 +21,17 @@
     <div class="actions">
       <button id="save-bookmark" data-mode="bookmark" type="button" disabled><strong>북마크 저장</strong><span>페이지 주소와 제목</span></button>
       <button id="save-visible" data-mode="visible" type="button" disabled><strong>현재 화면 PNG</strong><span>브라우저에 지금 보이는 화면</span></button>
-      <button id="save-screenshot" data-mode="screenshot" type="button" disabled><strong>페이지 전체 캡처</strong><span>앱이 주소를 새로 열어 캡처</span></button>
+      <button id="save-screenshot" data-mode="full" type="button" disabled><strong>현재 탭 전체 캡처</strong><span>로그인된 화면을 스크롤하며 저장</span></button>
+      <button id="save-region" data-mode="region" type="button" disabled><strong>선택 영역 캡처</strong><span>페이지에서 드래그한 부분만 저장</span></button>
+      <button id="save-images" data-mode="images" type="button" disabled><strong>페이지 이미지 모으기</strong><span>이미지를 골라 한꺼번에 저장</span></button>
+      <button id="save-server" data-mode="screenshot" type="button" disabled><strong>주소를 다시 열어 캡처</strong><span>앱의 별도 세션에서 페이지 저장</span></button>
     </div>
-    <p class="hint">로그인 화면은 <b>현재 화면 PNG</b>로 저장하세요. 전체 캡처는 앱의 별도 세션을 사용합니다.</p>
+    <p class="hint">영역·이미지 선택은 웹 페이지에서 진행합니다. 전체 캡처는 최대 12,000px·20MP이며, 완료 후 원래 스크롤 위치를 복원합니다.</p>
     <p id="capture-status" class="status result" role="status" aria-live="polite"></p>
     <p id="last-result" class="muted last-result"></p>
+    <div class="queue-heading"><strong>수집 대기열</strong><button id="queue-refresh" class="quiet" type="button">새로고침</button></div>
+    <p id="queue-summary" class="muted"></p>
+    <div id="queue-list" class="queue-list" aria-live="polite"></div>
   </main>
 </body>
 </html>
