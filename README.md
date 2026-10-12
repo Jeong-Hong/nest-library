@@ -1,5 +1,7 @@
 # Nest Library 0.4.0
 
+[버전별 변경 이력](CHANGELOG.md)
+
 Eagle의 기능과 사용 흐름을 정적 분석하고 독립 코드로 재구현한 개인용 로컬 자료 관리 앱입니다. 위치는 D:\Projects\EagleReplica입니다. 원본 Eagle 실행 코드·아이콘·로고·네이티브 DLL을 앱에 포함하지 않았습니다.
 
 ## 실행

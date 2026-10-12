@@ -1,0 +1,38 @@
+{
+  "application": "Nest Library",
+  "version": "0.1.0",
+  "date": "2026-10-11",
+  "timezone": "Asia/Seoul",
+  "historicalSummaryRecordedOn": "2026-10-12",
+  "gitCommit": null,
+  "gitStatus": "Local build before repository creation",
+  "sourceEvidence": [
+    "work/source-backups/v0.1.0-20261011-210114/README.md",
+    "work/source-backups/v0.1.0-20261011-210114/package.json",
+    "work/verification/validation.json",
+    "work/verification/launcher-results.json"
+  ],
+  "validation": {
+    "store": { "passed": 13, "skipped": 0 },
+    "ui": { "passed": true, "passedChecks": 11, "errors": [] },
+    "media": { "passed": true, "passedChecks": 3, "errors": [] },
+    "launcher": {
+      "passed": true,
+      "verifiedAt": "2026-10-11T11:54:52.621Z",
+      "actualCmdLauncher": true,
+      "nativeWindowsArguments": true,
+      "version": "0.1.0",
+      "sampleCards": 12
+    }
+  },
+  "originalEagle": {
+    "archiveUnchanged": true,
+    "runtimeLaunched": false,
+    "userLibraryAccessed": false
+  },
+  "limitations": [
+    "Historical evidence summary; tests were not rerun when writing this changelog.",
+    "The original local reports and source backup are not included in Git.",
+    "Video codec coverage and large-library performance were not verified for this version."
+  ]
+}
