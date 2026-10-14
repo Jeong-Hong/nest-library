@@ -1,5 +1,6 @@
 'use strict';
 const {waitFor}=require('./wait.cjs');
+const {capturePage}=require('./screenshot.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{DatabaseSync}=require('node:sqlite'),{_electron}=require('playwright-core');
 const {AIService}=require('../src/ai.cjs'),{Library}=require('../src/store.cjs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'work/verification'),run='permanent-delete-ui-'+Date.now(),dataRoot=path.join(root,'work/ui-tests',run);
@@ -28,6 +29,6 @@ async function launch(){const executable=process.env.NEST_DELETE_TEST_PACKAGED?p
  });
  await check('deleting all files and classifications leaves the library empty after restart',async()=>{await page.evaluate(async()=>{const catalog=await library.catalog();for(const folder of catalog.folders)await library.deleteFolder(folder.id);for(const folder of catalog.smartFolders)await library.deleteSmartFolder(folder.id);await library.trashItems(await library.queryIds({}));await refresh();});await page.locator('#nav-trash').click();await waitFor(page,()=>document.getElementById('view-count').textContent==='9');await page.locator('#empty-trash-button').click();await page.locator('#confirm-permanent-delete-button').click();await waitFor(page,()=>!document.getElementById('form-dialog').open&&document.getElementById('view-count').textContent==='0');await app.close();app=null;await launch();assert.equal((await page.evaluate(()=>library.catalog())).itemCount,0);});
  await page.locator('#nav-trash').click();await waitFor(page,()=>document.getElementById('view-count').textContent==='0');
- fs.writeFileSync(path.join(out,'permanent-delete-ui.png'),await page.screenshot());assert.deepEqual(errors,[]);
+ fs.writeFileSync(path.join(out,'permanent-delete-ui.png'),await capturePage(app));assert.deepEqual(errors,[]);
  fs.writeFileSync(path.join(out,'permanent-delete-ui-results.json'),JSON.stringify({passed:true,packaged:!!process.env.NEST_DELETE_TEST_PACKAGED,results,errors},null,2));
 }catch(error){console.error(error);fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'permanent-delete-ui-results.json'),JSON.stringify({passed:false,results,errors,failure:error.stack},null,2));process.exitCode=1;}finally{if(app)await app.close();}})();

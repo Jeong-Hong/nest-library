@@ -6,5 +6,5 @@ set "TMP=%~dp0work\tmp"
 set "ELECTRON_RUN_AS_NODE="
 set "NEST_TEST_MODE="
 set "NEST_TEST_RUN="
-"%~dp0desktop-v0.6.0\NestLibrary.exe" %*
+"%~dp0desktop-v0.7.0\NestLibrary.exe" %*
 if errorlevel 1 pause

@@ -15,13 +15,15 @@
       <button id="import-button" class="primary import-button"><span class="icon" data-icon="plus"></span>파일 가져오기<span class="key-hint">Ctrl I</span></button>
       <button id="import-folder-button" class="quiet-button import-folder-button" title="폴더와 하위 파일을 독립 라이브러리에 복사"><span data-icon="folder"></span>폴더 가져오기<span class="folder-import-hint">하위 폴더 포함</span></button>
       <div class="collection-actions"><button id="capture-button" class="quiet-button" title="주소 또는 텍스트 수집"><span data-icon="capture"></span>웹 수집</button><button id="paste-button" class="quiet-button" title="클립보드 가져오기 (Ctrl+Shift+V)"><span data-icon="paste"></span>붙여넣기</button></div>
-      <nav id="section-nav" class="section-nav"></nav>
+      <div class="sidebar-navigation">
+      <nav id="section-nav" class="section-nav" aria-label="파일 분류"></nav>
       <div class="sidebar-section-heading"><span>폴더</span><button id="add-folder-button" class="icon-button" title="폴더 만들기" aria-label="폴더 만들기"><span data-icon="plus"></span></button></div>
       <div id="folder-nav" class="folder-nav"></div>
       <div class="sidebar-section-heading"><span>스마트 폴더</span><button id="add-smart-button" class="icon-button" title="스마트 폴더 만들기" aria-label="스마트 폴더 만들기"><span data-icon="plus"></span></button></div>
       <div id="smart-nav" class="smart-nav"></div>
       <div class="sidebar-section-heading tags-heading"><span>태그</span><div class="sidebar-heading-actions"><button id="manage-tags-button" class="icon-button" title="태그와 그룹 관리" aria-label="태그와 그룹 관리"><span data-icon="settings"></span></button><button id="clear-tag-button" class="icon-button" title="태그 필터 해제" aria-label="태그 필터 해제"><span data-icon="close"></span></button></div></div>
       <div id="tag-nav" class="tag-nav"></div>
+      </div>
       <div class="sidebar-footer"><span class="library-dot"></span><div><strong>개인 라이브러리</strong><small id="library-path" title=""></small></div><button id="plugins-button" class="icon-button" title="Nest 플러그인 명령" aria-label="Nest 플러그인 명령"><span data-icon="plugin"></span></button><button id="library-tools-button" class="icon-button" title="라이브러리 관리 · 백업 · 테마" aria-label="라이브러리 관리"><span data-icon="settings"></span></button><button id="library-info-button" class="icon-button" title="라이브러리 정보" aria-label="라이브러리 정보"><span data-icon="info"></span></button></div>
     </aside>
     <main class="workspace">

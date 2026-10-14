@@ -1,6 +1,6 @@
 {
   "name": "nest-library",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Independent personal asset library, built from documented feature observations",
   "main": "src/main.cjs",
@@ -8,6 +8,7 @@
     "start": "electron .",
     "test": "node --test test/store.test.cjs",
     "test:ui": "node test/ui.test.cjs",
+    "test:design": "node test/ui-design.test.cjs",
     "test:media": "node test/media.test.cjs",
     "test:unit": "node --test test/store.test.cjs test/backup.test.cjs test/thumb-cache.test.cjs test/capture.test.cjs test/browser-extension.test.cjs test/plugins.test.cjs test/folder-import.test.cjs test/ai.test.cjs test/clipboard.test.cjs test/sqlite-store.test.cjs test/worker-pool.test.cjs test/permanent-delete.test.cjs test/capture-queue.test.cjs test/marquee.test.cjs test/professional-images.test.cjs",
     "test:trash": "node --test test/permanent-delete.test.cjs",

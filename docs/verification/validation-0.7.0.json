@@ -1,0 +1,346 @@
+{
+  "version": "0.7.0",
+  "verifiedAt": "2026-10-14T01:44:22.405Z",
+  "verifiedDateKST": "2026-10-14",
+  "passed": true,
+  "unit": {
+    "tests": 156,
+    "passed": 155,
+    "skipped": 1,
+    "skipReason": "Windows symlink fixture unavailable: EPERM"
+  },
+  "appUI": 83,
+  "packagedUI": 13,
+  "regression": {
+    "verifiedAt": "2026-10-14T01:44:22.405Z",
+    "passed": true,
+    "unitTests": 156,
+    "performanceTests": 1,
+    "suites": [
+      {
+        "name": "unit",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 156,
+        "skipped": 1,
+        "elapsedMs": 6750
+      },
+      {
+        "name": "performance",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 1,
+        "skipped": 0,
+        "elapsedMs": 4465,
+        "cases": 1
+      },
+      {
+        "name": "ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 65273,
+        "cases": 11
+      },
+      {
+        "name": "media",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 18823,
+        "cases": 3
+      },
+      {
+        "name": "extended-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 61034,
+        "cases": 4
+      },
+      {
+        "name": "search-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 26884,
+        "cases": 2
+      },
+      {
+        "name": "special-media",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 30886,
+        "cases": 7
+      },
+      {
+        "name": "library-tools",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 18354,
+        "cases": 3
+      },
+      {
+        "name": "large-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 3245,
+        "cases": 1
+      },
+      {
+        "name": "capture-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 13012,
+        "cases": 5
+      },
+      {
+        "name": "editing-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 75293,
+        "cases": 6
+      },
+      {
+        "name": "ai-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 33838,
+        "cases": 7
+      },
+      {
+        "name": "ui-design",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 70708,
+        "cases": 13
+      },
+      {
+        "name": "permanent-delete-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "cases": 7,
+        "reason": "Initial behavioral checks passed, but hidden-window CDP screenshot timed out; rerun passed with native Electron capture."
+      },
+      {
+        "name": "marquee-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "cases": 7,
+        "reason": "Initial behavioral checks passed, but hidden-window CDP screenshot timed out; rerun passed with native Electron capture."
+      },
+      {
+        "name": "professional-images-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "elapsedMs": 75695,
+        "cases": 7
+      }
+    ],
+    "initialFailures": [
+      {
+        "name": "permanent-delete-ui",
+        "exitCode": 1,
+        "cases": 7
+      },
+      {
+        "name": "marquee-ui",
+        "exitCode": 1,
+        "cases": 7
+      }
+    ],
+    "reruns": [
+      {
+        "name": "permanent-delete-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "cases": 7,
+        "reason": "Initial behavioral checks passed, but hidden-window CDP screenshot timed out; rerun passed with native Electron capture."
+      },
+      {
+        "name": "marquee-ui",
+        "passed": true,
+        "exitCode": 0,
+        "tests": 0,
+        "skipped": 0,
+        "cases": 7,
+        "reason": "Initial behavioral checks passed, but hidden-window CDP screenshot timed out; rerun passed with native Electron capture."
+      }
+    ]
+  },
+  "design": {
+    "version": "0.7.0",
+    "packaged": false,
+    "verifiedAt": "2026-10-14T01:37:36.939Z",
+    "passed": true,
+    "results": [
+      {
+        "name": "UI verification uses an independent test library",
+        "passed": true
+      },
+      {
+        "name": "AI entry remains visible when folders and tags scroll",
+        "passed": true
+      },
+      {
+        "name": "dark text and AI button have readable contrast",
+        "passed": true
+      },
+      {
+        "name": "dark layouts fit a 1450×930 window",
+        "passed": true
+      },
+      {
+        "name": "dark AI dialog supports keyboard entry at 1450×930",
+        "passed": true
+      },
+      {
+        "name": "dark layouts fit a 1050×650 window",
+        "passed": true
+      },
+      {
+        "name": "dark AI dialog supports keyboard entry at 1050×650",
+        "passed": true
+      },
+      {
+        "name": "light text and AI button have readable contrast",
+        "passed": true
+      },
+      {
+        "name": "light layouts fit a 1450×930 window",
+        "passed": true
+      },
+      {
+        "name": "light AI dialog supports keyboard entry at 1450×930",
+        "passed": true
+      },
+      {
+        "name": "light layouts fit a 1050×650 window",
+        "passed": true
+      },
+      {
+        "name": "light AI dialog supports keyboard entry at 1050×650",
+        "passed": true
+      },
+      {
+        "name": "AI tools report the selection and preserve selected files",
+        "passed": true
+      }
+    ],
+    "errors": []
+  },
+  "packagedDesign": {
+    "version": "0.7.0",
+    "packaged": true,
+    "verifiedAt": "2026-10-14T01:34:59.396Z",
+    "passed": true,
+    "results": [
+      {
+        "name": "UI verification uses an independent test library",
+        "passed": true
+      },
+      {
+        "name": "AI entry remains visible when folders and tags scroll",
+        "passed": true
+      },
+      {
+        "name": "dark text and AI button have readable contrast",
+        "passed": true
+      },
+      {
+        "name": "dark layouts fit a 1450×930 window",
+        "passed": true
+      },
+      {
+        "name": "dark AI dialog supports keyboard entry at 1450×930",
+        "passed": true
+      },
+      {
+        "name": "dark layouts fit a 1050×650 window",
+        "passed": true
+      },
+      {
+        "name": "dark AI dialog supports keyboard entry at 1050×650",
+        "passed": true
+      },
+      {
+        "name": "light text and AI button have readable contrast",
+        "passed": true
+      },
+      {
+        "name": "light layouts fit a 1450×930 window",
+        "passed": true
+      },
+      {
+        "name": "light AI dialog supports keyboard entry at 1450×930",
+        "passed": true
+      },
+      {
+        "name": "light layouts fit a 1050×650 window",
+        "passed": true
+      },
+      {
+        "name": "light AI dialog supports keyboard entry at 1050×650",
+        "passed": true
+      },
+      {
+        "name": "AI tools report the selection and preserve selected files",
+        "passed": true
+      }
+    ],
+    "errors": []
+  },
+  "packageParity": {
+    "version": "0.7.0",
+    "verifiedAt": "2026-10-14T01:36:55.331Z",
+    "passed": true,
+    "files": [
+      "ui/index.html",
+      "ui/app.css",
+      "ui/ai.css",
+      "ui/ai-ui.js",
+      "ui/app.js",
+      "src/main.cjs"
+    ],
+    "executableSHA256": "2529b494f4123f152bce346051f7bd855ef95006424a561953cf17c49a3d1ba8",
+    "launcherCorrect": true
+  },
+  "dataMigration": false,
+  "isolation": {
+    "originalEagleUsed": false,
+    "userLibraryUsed": false,
+    "personalProfileUsed": false,
+    "liveGemmaInferenceRepeated": false
+  },
+  "limitations": [
+    "AI quality and live model load were not reverified; AI behavior uses isolated mocks.",
+    "Windows scaling, multiple monitors and screen-reader combinations were not separately tested.",
+    "New media formats and a newly generated 100k-file workload are outside this UI change."
+  ]
+}
