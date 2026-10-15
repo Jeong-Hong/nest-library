@@ -14,6 +14,8 @@ const { captureWebPage } = require('./web-capture.cjs');
 const { PluginManager } = require('./plugins.cjs');
 const { importFolder } = require('./folder-import.cjs');
 const { AIService } = require('./ai.cjs');
+const { AIInstaller } = require('./ai-installer.cjs');
+const { resolveProjectRoot } = require('./app-paths.cjs');
 const { readClipboardCapture } = require('./clipboard.cjs');
 const { WorkerPool } = require('./worker-pool.cjs');
 const { AnalysisQueue } = require('./analysis-queue.cjs');
@@ -24,8 +26,8 @@ const {SPECIAL,isImageItem}=require('./image-formats.cjs');
 const codeRoot = path.resolve(__dirname, '..');
 const identity = JSON.parse(fs.readFileSync(path.join(codeRoot, '.project-identity.json'), 'utf8'));
 if (identity.id !== 'nest-library-independent-project') throw new Error('독립 프로젝트 식별자가 없습니다.');
-const projectRoot = path.resolve(codeRoot, identity.projectRelative || '.');
-if(projectRoot!==codeRoot){const storageIdentity=JSON.parse(fs.readFileSync(path.join(projectRoot,'.project-identity.json'),'utf8'));if(storageIdentity.id!==identity.id)throw new Error('독립 저장 경로 식별자가 없습니다.');}
+const testMode = process.env.NEST_TEST_MODE === '1';
+const projectRoot = resolveProjectRoot({codeRoot,identity,appData:app.getPath('appData'),testMode,testProjectRoot:process.env.NEST_TEST_PROJECT_ROOT});
 function assertOrdinaryPath(target) {
   let current = path.parse(path.resolve(target)).root;
   for (const part of path.resolve(target).slice(current.length).split(path.sep).filter(Boolean)) {
@@ -35,7 +37,6 @@ function assertOrdinaryPath(target) {
 }
 assertOrdinaryPath(projectRoot);
 assertOrdinaryPath(codeRoot);
-const testMode = process.env.NEST_TEST_MODE === '1';
 const testRun = process.env.NEST_TEST_RUN || 'default';
 if (testMode && !/^[a-zA-Z0-9_-]{1,64}$/.test(testRun)) throw new Error('Invalid test run id');
 const dataRoot = testMode ? path.join(projectRoot, 'work', 'ui-tests', testRun) : path.join(projectRoot, 'data');
@@ -54,7 +55,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'thumb', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'preview', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
-let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, backgroundPool, analysisQueue,captureQueue,imagePreviewCache;
+let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, aiSetup, backgroundPool, analysisQueue,captureQueue,imagePreviewCache;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 const uiRoot = path.join(codeRoot, 'ui');
 const pdfViewerOrigin = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
@@ -174,7 +175,8 @@ function registerIPC() {
   function handle(name, fn) {
     ipcMain.handle(`nest:${name}`, async (event, ...args) => {
       if (!win || event.sender !== win.webContents || !event.senderFrame.url.startsWith('app-ui://nest/')) throw new Error('Unauthorized app frame');
-      if(bulkMutationBusy&&!['snapshot','query','queryPage','queryIds','getItems','catalog','info','analysisStatus','getHistoryInfo','listPlugins','aiStatus','apiInfo','listBackups','reveal','openExternal','copyAPIToken'].includes(name))throw new Error('대량 메타데이터 작업을 처리 중입니다. 완료 후 다시 시도해 주세요.');
+      if(bulkMutationBusy&&!['snapshot','query','queryPage','queryIds','getItems','catalog','info','analysisStatus','getHistoryInfo','listPlugins','aiStatus','aiSetupStatus','aiSetupCancel','apiInfo','listBackups','reveal','openExternal','copyAPIToken'].includes(name))throw new Error('대량 메타데이터 작업을 처리 중입니다. 완료 후 다시 시도해 주세요.');
+      if(aiSetup?.active&&['aiConfigure','aiCheck','aiStart','aiSearch'].includes(name))throw new Error('AI 설치가 끝난 뒤 다시 시도해 주세요.');
       return fn(...args);
     });
   }
@@ -232,6 +234,10 @@ function registerIPC() {
   handle('listPlugins',()=>pluginManager.list());
   handle('runPlugin',(id,command,context)=>pluginManager.run(id,command,context));
   handle('aiStatus',()=>aiService.status());
+  handle('aiSetupStatus',()=>aiSetup.status());
+  handle('aiSetupStart',options=>aiSetup.start(options));
+  handle('aiSetupCancel',()=>aiSetup.cancel());
+  handle('aiSetupSource',kind=>{const urls={embedding:'https://huggingface.co/google/embeddinggemma-2',vision:'https://ollama.com/library/gemma4',runtime:'https://docs.ollama.com/macos'};if(!Object.hasOwn(urls,kind))throw Error('알 수 없는 안내입니다.');return shell.openExternal(urls[kind]);});
   handle('aiConfigure',patch=>aiService.saveConfig(patch));
   handle('aiCheck',()=>aiService.checkConnection());
   handle('aiStart',options=>aiService.startJob(options));
@@ -306,6 +312,7 @@ app.whenReady().then(async () => {
   captureService=new CaptureService(dataRoot,()=>library,{screenshot:url=>captureWebPage(url,{BrowserWindow,session}),importer:(target,paths,options)=>backgroundPool.run('import',{root:target.root,paths,options},5)});
   pluginManager=new PluginManager(projectRoot,()=>library);
   aiService=new AIService(dataRoot,()=>library,{prepareImage:prepareAIImage,searcher:payload=>backgroundPool.run('vectorSearch',payload,20),onChanged:notifyChanged});
+  aiSetup=new AIInstaller(dataRoot,aiService);try{await aiSetup.restore();}catch(error){aiSetup.job={...aiSetup.job,state:'failed',message:error.message};}
   let deletionRecoveryError;
   try{aiService.guard();const recovered=await backgroundPool.run('permanentlyDelete',{root:library.root,dbFile:aiService.dbFile,recover:true},20);library.refresh();for(const identity of recovered.cacheIdentities){await thumbnailCache.remove(identity);await imagePreviewCache.remove(identity);}}catch(error){deletionRecoveryError=error.message;}
   analysisQueue=new AnalysisQueue(()=>library,backgroundPool,{onChanged:scheduleAnalysisChanged,onAnalyzed:(item,target)=>aiService.imported({added:[item]},target)});
@@ -326,4 +333,4 @@ app.whenReady().then(async () => {
   analysisQueue.resumePending();
 }).catch(error => { fs.writeFileSync(path.join(dataRoot, 'startup-error.log'), error.stack || String(error)); app.quit(); });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => {clearTimeout(analysisNotifyTimer);captureQueue?.close();analysisQueue?.close();backgroundPool?.close().catch(()=>{});aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});
+app.on('will-quit', () => {clearTimeout(analysisNotifyTimer);aiSetup?.close();captureQueue?.close();analysisQueue?.close();backgroundPool?.close().catch(()=>{});aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});

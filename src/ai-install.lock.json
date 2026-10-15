@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "verifiedDate": "2026-10-15",
+  "python": "3.12.14",
+  "visionModel": "gemma4:e4b",
+  "embedding": {
+    "repository": "google/embeddinggemma-2",
+    "revision": "914f7f89142e33e77833254d9c9b90c3cef7303b",
+    "files": [
+      {
+        "path": "1_Pooling/config.json",
+        "size": 90,
+        "sha256": null,
+        "gitBlob": "2730fc1de168630e474c4066987f46d091de2189"
+      },
+      {
+        "path": "2_Normalize/config.json",
+        "size": 97,
+        "sha256": null,
+        "gitBlob": "8babba92405167e8718211dc51f44fb117e423e4"
+      },
+      {
+        "path": "README.md",
+        "size": 21730,
+        "sha256": null,
+        "gitBlob": "960d956ce1d9664b1f67d814bfbbc7160a66c8d1"
+      },
+      {
+        "path": "chat_template.jinja",
+        "size": 1016,
+        "sha256": null,
+        "gitBlob": "8df4ab8961aa08b66b470c5adbdc51374aabb63b"
+      },
+      {
+        "path": "config.json",
+        "size": 4455,
+        "sha256": null,
+        "gitBlob": "dc524b2cbef566d66d8533c67dc68a6a8f5d340a"
+      },
+      {
+        "path": "config_sentence_transformers.json",
+        "size": 1565,
+        "sha256": null,
+        "gitBlob": "ba7dd4d5481cbaf271d5e8d1ad4271c5a45d2fd7"
+      },
+      {
+        "path": "model.safetensors",
+        "size": 1488915288,
+        "sha256": "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
+        "gitBlob": "95b4ef9f6465d3665486f6b374593a8d7d6ae003"
+      },
+      {
+        "path": "modules.json",
+        "size": 413,
+        "sha256": null,
+        "gitBlob": "1ab20c8ab29b8338488b415e5c09af14b742fe3d"
+      },
+      {
+        "path": "preprocessor_config.json",
+        "size": 511,
+        "sha256": null,
+        "gitBlob": "4adff307a29874c969eda7edb5d3f07faaef879d"
+      },
+      {
+        "path": "processor_config.json",
+        "size": 1788,
+        "sha256": null,
+        "gitBlob": "63043a5a2fd2e25a2fc5336fcdaf24e515d12289"
+      },
+      {
+        "path": "sentence_bert_config.json",
+        "size": 747,
+        "sha256": null,
+        "gitBlob": "b3b98f8308641875fca1e4ddbfae5f38996bb54f"
+      },
+      {
+        "path": "tokenizer.json",
+        "size": 32170510,
+        "sha256": "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4",
+        "gitBlob": "8562f6c9ab4b722ecf89bf869e734560e54d3b85"
+      },
+      {
+        "path": "tokenizer.model",
+        "size": 4689013,
+        "sha256": "e594c8a90eb08d8bda498ff4747977dc827ae0c3c56b5c0d41a605a22d02ef03",
+        "gitBlob": "734e2919dcbd7fc5758b79817d3225134ffc9124"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "size": 1599,
+        "sha256": null,
+        "gitBlob": "a9afd12fb3ca2c418fd405320ace85ad46748d03"
+      }
+    ]
+  },
+  "torch": {
+    "cpu": [
+      "torch==2.14.1+cpu",
+      "torchvision==0.29.1+cpu"
+    ],
+    "cuda": [
+      "torch==2.14.1+cu130",
+      "torchvision==0.29.1+cu130"
+    ]
+  },
+  "sources": [
+    "https://docs.ollama.com/windows",
+    "https://huggingface.co/google/embeddinggemma-2",
+    "https://docs.astral.sh/uv/guides/install-python/"
+  ],
+  "platforms": {
+    "win32-x64": {
+      "uv": {
+        "version": "0.13.1",
+        "name": "uv-x86_64-pc-windows-msvc.zip",
+        "url": "https://github.com/astral-sh/uv/releases/download/0.13.1/uv-x86_64-pc-windows-msvc.zip",
+        "size": 15308685,
+        "sha256": "3b2661a463a5baea7f5076ea2b25ab71d77f36a6c0d809e5350651792f80a672",
+        "binary": "uv.exe"
+      },
+      "ollama": {
+        "version": "v0.40.4",
+        "name": "ollama-windows-amd64.zip",
+        "url": "https://github.com/ollama/ollama/releases/download/v0.40.4/ollama-windows-amd64.zip",
+        "size": 1469916992,
+        "sha256": "7485a1172f8527db4342a63521b9342fc466185ff0855da378cc864ecf6354cf",
+        "binary": "ollama.exe"
+      }
+    },
+    "darwin-arm64": {
+      "uv": {
+        "version": "0.13.1",
+        "name": "uv-aarch64-apple-darwin.tar.gz",
+        "url": "https://github.com/astral-sh/uv/releases/download/0.13.1/uv-aarch64-apple-darwin.tar.gz",
+        "size": 14280170,
+        "sha256": "cfe454573412ff7380d15fc7dae5997ab53ffce72fce0a78e91ddbc84001acd2",
+        "binary": "uv-aarch64-apple-darwin/uv"
+      },
+      "ollama": {
+        "version": "v0.40.4",
+        "name": "ollama-darwin.tgz",
+        "url": "https://github.com/ollama/ollama/releases/download/v0.40.4/ollama-darwin.tgz",
+        "size": 167884528,
+        "sha256": "a4ceae4b2aaf18df37ebcbfb56ba3a37a87838631112d66c2be07268693c8d58",
+        "binary": "ollama"
+      }
+    }
+  }
+}

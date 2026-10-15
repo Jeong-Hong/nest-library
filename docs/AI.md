@@ -1,6 +1,8 @@
 # Nest Library 로컬 AI
 
-비전 모델은 Ollama의 `gemma4:e4b`, 검색 모델은 `google/embeddinggemma-2`입니다. 기존 모델과 실행 환경을 재사용하며, 모델을 다시 다운로드하거나 기존 Eagle·EmbeddingGemma 환경을 수정하지 않습니다.
+비전 모델은 Ollama의 `gemma4:e4b`, 검색 모델은 `google/embeddinggemma-2`입니다. 기존에 설정한 모델과 실행 환경이 있으면 재사용하며, 기존 Eagle·EmbeddingGemma 환경을 수정하지 않습니다.
+
+0.8.0에서 선택적인 **AI 두 모델 설치**를 추가했습니다. 설치 버튼을 누른 경우에만 앱 전용 실행 환경과 누락된 모델을 내려받고 설정합니다. Apple Silicon Mac과 Windows x64를 지원하며, 기존 설정이 있으면 재사용합니다. Mac 신규 설치의 임베딩은 CPU FP32를 사용합니다. [설치·배포·검증 범위](AI-SETUP-0.8.0.md)를 확인하세요.
 
 ## 실행과 사용
 
@@ -18,7 +20,7 @@ Ollama가 실행 중인 상태에서 Nest를 열고 왼쪽 **AI 검색 · 태깅
 - Ollama: `http://127.0.0.1:11434`, 모델 `gemma4:e4b`.
 - Python: `D:\Lab\embeddinggemma-2\.venv\Scripts\python.exe`.
 - 모델: `D:\Lab\embeddinggemma-2\models\google--embeddinggemma-2`.
-- 임베딩: 768차원, CUDA의 native BF16. 기존 가상환경의 Torch·Transformers·SentenceTransformers를 사용합니다. 다른 PC에서는 설정에서 해당 PC의 경로를 지정해야 합니다.
+- 임베딩: 768차원, 이 PC의 CUDA native BF16. GPU가 없는 환경에서는 CPU FP32를 사용합니다. 기존 가상환경의 Torch·Transformers·SentenceTransformers를 사용하며, 다른 PC는 선택 설치를 이용하거나 설정에서 해당 PC의 경로를 지정합니다.
 
 임베딩은 별도 Python 프로세스로 실행합니다. 최초 로딩 시간이 필요하며, 작업이 없으면 90초 후 GPU 메모리를 해제합니다. **임베딩 모델 메모리 해제**로 즉시 해제할 수도 있습니다. Ollama는 비전 요청 이후 자체 60초 유휴 설정을 사용합니다. **작업 중지**는 현재 요청과 대기 중인 자동 처리를 취소하고 이미 저장된 태그·벡터는 유지합니다.
 

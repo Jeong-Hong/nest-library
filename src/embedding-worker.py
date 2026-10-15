@@ -1,4 +1,4 @@
-"""Nest-only offline JSON-lines worker; uses the user's existing Python/model."""
+"""Nest-only offline JSON-lines worker; CUDA BF16 or CPU FP32, never FP16."""
 import argparse
 import contextlib
 import json
@@ -28,11 +28,11 @@ try:
     with contextlib.redirect_stdout(sys.stderr):
         import torch
         from sentence_transformers import SentenceTransformer
-        if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported(including_emulation=False):
-            raise RuntimeError('EmbeddingGemma 2 requires CUDA with native BF16 in this configuration.')
-        model = SentenceTransformer(str(model_dir), device='cuda', local_files_only=True,
+        use_cuda = torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False)
+        device, dtype = ('cuda', torch.bfloat16) if use_cuda else ('cpu', torch.float32)
+        model = SentenceTransformer(str(model_dir), device=device, local_files_only=True,
                                     trust_remote_code=False,
-                                    model_kwargs={'dtype': torch.bfloat16},
+                                    model_kwargs={'dtype': dtype},
                                     config_kwargs={'audio_config': None})
     emit({'type': 'ready', 'model': 'google/embeddinggemma-2', 'dimension': 768,
           'device': str(model.device), 'dtype': str(model.dtype)})

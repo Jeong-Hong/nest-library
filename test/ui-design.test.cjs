@@ -97,7 +97,7 @@ async function contrast() {
         });
         await check(palette + ' AI dialog supports keyboard entry at ' + size.join('×'), async () => {
           await page.focus('#ai-button'); await page.keyboard.press('Enter');
-          await waitFor(page,()=>document.getElementById('ai-dialog')?.open && document.activeElement.id==='ai-query');
+          await waitFor(page,()=>document.getElementById('ai-dialog')?.open && document.activeElement.id===(document.getElementById('ai-install-section')?.open?'ai-install-button':'ai-query'));
           assert.equal(await page.getAttribute('#ai-button','aria-expanded'),'true');
           const formFits=await page.evaluate(()=>{const form=document.getElementById('ai-search-form'),r=form.getBoundingClientRect();return [...form.children].every(node=>{const c=node.getBoundingClientRect();return c.x>=r.x-1&&c.right<=r.right+1;});});
           assert.equal(formFits,true);

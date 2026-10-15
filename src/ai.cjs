@@ -129,7 +129,7 @@ class AIService {
     this.root = path.join(dataRoot, 'ai'); this.getLibrary = getLibrary; this.prepareImage = prepareImage; this.searcher = searcher; this.onChanged = onChanged; this.fetcher = fetcher; this.workerFactory = workerFactory;
     assertSafePath(this.root); assertSafePath(path.join(this.root, 'inputs')); fs.mkdirSync(path.join(this.root, 'inputs'), { recursive: true });
     this.configFile = path.join(this.root, 'config.json'); assertSafePath(this.configFile);
-    this.config = fs.existsSync(this.configFile) ? validateConfig(JSON.parse(fs.readFileSync(this.configFile, 'utf8'))) : { ...DEFAULTS };
+    this.config = fs.existsSync(this.configFile) ? validateConfig(JSON.parse(fs.readFileSync(this.configFile, 'utf8'))) : { ...DEFAULTS, ...(process.platform==='darwin'?{pythonPath:path.join(this.root,'setup/venv/bin/python'),modelPath:path.join(this.root,'setup/models/embeddinggemma-2')}:{}) };
     this.dbFile = path.join(this.root, 'vectors.sqlite'); this.db = null; this.worker = null; this.job = null; this.controller = null; this.searchBusy = false; this.autoQueue = new Map(); this.closed = false;
   }
   guard() { assertSafePath(this.root); for (const file of [this.configFile, this.dbFile, this.dbFile + '-wal', this.dbFile + '-shm']) { assertSafePath(file); if (fs.existsSync(file) && (!fs.lstatSync(file).isFile() || fs.lstatSync(file).nlink !== 1)) throw new Error('Invalid AI storage file'); } }

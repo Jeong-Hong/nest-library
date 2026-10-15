@@ -1,0 +1,52 @@
+name: Apple Silicon Mac build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'ui/**'
+      - 'scripts/build-mac.cjs'
+      - 'scripts/mac-entitlements.plist'
+      - 'test/ai-installer.test.cjs'
+      - 'test/ai-installer-native.test.cjs'
+      - 'test/ai-setup-ui.test.cjs'
+      - 'test/app-paths.test.cjs'
+      - 'package*.json'
+      - '.github/workflows/mac-apple-silicon.yml'
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+          architecture: arm64
+          cache: npm
+      - run: npm ci
+      - run: node --test test/ai.test.cjs test/ai-installer.test.cjs test/app-paths.test.cjs
+      - run: node test/ai-installer-native.test.cjs --full-runtime
+      - run: node scripts/build-mac.cjs
+      - run: node test/ai-setup-ui.test.cjs --packaged
+      - name: Archive verified application
+        shell: bash
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          ditto -c -k --sequesterRsrc --keepParent "desktop-mac-arm64-v$version" "NestLibrary-$version-mac-arm64.zip"
+          shasum -a 256 "NestLibrary-$version-mac-arm64.zip" > "NestLibrary-$version-mac-arm64.zip.sha256"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: NestLibrary-Apple-Silicon
+          path: |
+            NestLibrary-*-mac-arm64.zip
+            NestLibrary-*-mac-arm64.zip.sha256
+            work/verification/ai-setup-packaged-results.json
+            work/verification/ai-install-native-results.json
+          if-no-files-found: error
+          retention-days: 14

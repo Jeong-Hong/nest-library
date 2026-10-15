@@ -1,0 +1,52 @@
+{
+  "version": "0.8.0",
+  "verifiedDateKST": "2026-10-15",
+  "verifiedAt": "2026-10-15T13:45:52.981Z",
+  "localPassed": true,
+  "unit": {
+    "tests": 186,
+    "passed": 185,
+    "skipped": 1,
+    "skipReason": "Windows symlink creation EPERM"
+  },
+  "appUI": {
+    "core": 11,
+    "ai": 7,
+    "setup": 8,
+    "packagedSetup": 8
+  },
+  "nativeWindows": {
+    "passed": true,
+    "platform": "win32",
+    "arch": "x64",
+    "fullRuntime": false,
+    "results": [
+      {
+        "name": "official uv download checksum, extraction and native execution",
+        "passed": true
+      },
+      {
+        "name": "CPU FP32 produces finite normalized text and image vectors from own inputs",
+        "passed": true
+      }
+    ],
+    "userLibraryUsed": false
+  },
+  "mac": {
+    "state": "pending",
+    "platform": "darwin",
+    "arch": "arm64",
+    "workflow": "mac-apple-silicon.yml"
+  },
+  "isolation": {
+    "userLibraryUsed": false,
+    "personalProfileUsed": false,
+    "existingModelsReadOnly": true
+  },
+  "limitations": [
+    "Mac native validation is pending CI.",
+    "The macOS build is ad-hoc signed, without Developer ID or notarization.",
+    "New E4B weight download and tagging inference are not part of the native installation verification.",
+    "Windows-only professional image converter binaries are excluded from the macOS build."
+  ]
+}
