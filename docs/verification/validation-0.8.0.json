@@ -1,7 +1,7 @@
 {
   "version": "0.8.0",
   "verifiedDateKST": "2026-10-15",
-  "verifiedAt": "2026-10-15T13:45:52.981Z",
+  "verifiedAt": "2026-10-15T13:59:52.4706369Z",
   "localPassed": true,
   "unit": {
     "tests": 186,
@@ -13,7 +13,8 @@
     "core": 11,
     "ai": 7,
     "setup": 8,
-    "packagedSetup": 8
+    "packagedSetup": 8,
+    "packagedDesign": 13
   },
   "nativeWindows": {
     "passed": true,
@@ -33,10 +34,134 @@
     "userLibraryUsed": false
   },
   "mac": {
-    "state": "pending",
-    "platform": "darwin",
+    "architectureVerified": true,
+    "packagedUI": {
+      "version": "0.8.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "packaged": true,
+      "passed": true,
+      "results": [
+        {
+          "name": "fresh test launch has no automatically started downloads",
+          "passed": true
+        },
+        {
+          "name": "Apple Silicon first-use screen exposes one-click installation without downloading on open",
+          "passed": true
+        },
+        {
+          "name": "explicit install starts once and exposes byte progress while AI jobs are disabled",
+          "passed": true
+        },
+        {
+          "name": "dialog closure does not cancel installation and reopening shows ongoing progress",
+          "passed": true
+        },
+        {
+          "name": "installation can stop and a retry action remains available",
+          "passed": true
+        },
+        {
+          "name": "a failed install shows an actionable error and preserves current configuration",
+          "passed": true
+        },
+        {
+          "name": "successful setup refreshes paths from saved backend configuration",
+          "passed": true
+        },
+        {
+          "name": "unsupported hosts cannot start installation",
+          "passed": true
+        }
+      ],
+      "errors": []
+    },
+    "signatureVerified": true,
+    "unit": {
+      "passed": 48,
+      "skipped": 0,
+      "tests": 48
+    },
     "arch": "arm64",
-    "workflow": "mac-apple-silicon.yml"
+    "native": {
+      "passed": true,
+      "platform": "darwin",
+      "arch": "arm64",
+      "fullRuntime": true,
+      "visionWeightsDownloaded": false,
+      "visionGenerationTested": false,
+      "results": [
+        {
+          "name": "official uv download checksum, extraction and native execution",
+          "passed": true
+        },
+        {
+          "name": "fresh isolated Python and pinned package environment passes dependency checks",
+          "passed": true
+        },
+        {
+          "name": "pinned EmbeddingGemma 2 model downloads and verifies every file",
+          "passed": true
+        },
+        {
+          "name": "CPU FP32 produces finite normalized text and image vectors from own inputs",
+          "passed": true
+        },
+        {
+          "name": "official Ollama standalone binary starts an app-owned loopback service",
+          "passed": true
+        }
+      ],
+      "userLibraryUsed": false
+    },
+    "artifact": {
+      "verification": {
+        "sourceComparison": "SHA256 or exact UTF-8 text after CRLF/LF normalization",
+        "sourceFilesMatched": 54,
+        "executableHashMatched": true,
+        "passed": true,
+        "archiveEntries": 5982,
+        "userDataIncluded": false,
+        "modelWeightsIncluded": false,
+        "build": {
+          "application": "Nest Library",
+          "version": "0.8.0",
+          "platform": "darwin",
+          "architecture": "arm64",
+          "dependencies": {
+            "ag-psd": "31.0.3",
+            "base64-js": "1.5.1",
+            "pako": "2.1.0",
+            "exifr": "7.1.3",
+            "sharp": "0.35.5",
+            "@img/colour": "1.1.0",
+            "detect-libc": "2.1.2",
+            "semver": "7.8.5",
+            "@img/sharp-darwin-arm64": "0.35.5",
+            "@img/sharp-libvips-darwin-arm64": "1.3.4",
+            "three": "0.186.1"
+          },
+          "storage": "~/Library/Application Support/Nest Library/data",
+          "signature": "ad-hoc; not Developer ID signed or notarized",
+          "imageConverters": "Windows-only external converters excluded",
+          "executableSHA256": "437cbc49f658f4d62eb623bcdba53a239d6e91f5806cc3f25c0c403c82f3e9be",
+          "builtAt": "2026-10-15T13:55:05.586Z"
+        }
+      },
+      "bytes": 154583040,
+      "name": "NestLibrary-Apple-Silicon",
+      "id": 11979296337,
+      "file": "NestLibrary-0.8.0-mac-arm64.zip",
+      "archiveSHA256": "6e6974ffc146ed59b273b7d6030698076a8de7bc6947ed0b012583c30a98bb20",
+      "sha256": "01329893278d78334b5e9c3265fe901767e594bb400021a310a225212ba6967c"
+    },
+    "sourceCommit": "1f8452eb85be12f67fc9ed740b6455817f257baf",
+    "state": "passed",
+    "workflow": "mac-apple-silicon.yml",
+    "runURL": "https://github.com/Jeong-Hong/nest-library/actions/runs/38746525270",
+    "runID": 38746525270,
+    "platform": "darwin"
   },
   "isolation": {
     "userLibraryUsed": false,
@@ -44,9 +169,14 @@
     "existingModelsReadOnly": true
   },
   "limitations": [
-    "Mac native validation is pending CI.",
     "The macOS build is ad-hoc signed, without Developer ID or notarization.",
     "New E4B weight download and tagging inference are not part of the native installation verification.",
-    "Windows-only professional image converter binaries are excluded from the macOS build."
-  ]
+    "Windows-only professional image converter binaries are excluded from the macOS build.",
+    "EmbeddingGemma uses CPU FP32 on the new Mac runtime; speed and memory behavior across Mac configurations have not been measured."
+  ],
+  "windowsPackage": {
+    "executableHashMatched": true,
+    "setupUIRetestedAfterFinalBuild": true,
+    "sourceHashesMatched": true
+  }
 }

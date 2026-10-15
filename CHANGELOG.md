@@ -4,7 +4,7 @@
 
 | 버전 | 날짜 | 주요 변경 | 코드 기록 |
 |---|---|---|---|
-| 0.8.0 | 2026-10-15 | AI 두 모델 선택 설치·CPU FP32·Apple Silicon 앱 배포 구성 | 본 변경 이력과 함께 커밋 |
+| 0.8.0 | 2026-10-15 | AI 두 모델 선택 설치·CPU FP32·Apple Silicon 앱 배포 | [1f8452e](https://github.com/Jeong-Hong/nest-library/commit/1f8452eb85be12f67fc9ed740b6455817f257baf) |
 | 0.7.0 | 2026-10-14 | AI 전용 버튼·검색 중심 AI 창·다크/라이트 화면 디자인 | [ba6c0fb](https://github.com/Jeong-Hong/nest-library/commit/ba6c0fb8b0a5e519a373e599c1e5ac4748924b7c) |
 | 0.6.0 | 2026-10-12 | 고해상도·전문 이미지·레이어·변환기와 캐시 | [9b106b1](https://github.com/Jeong-Hong/nest-library/commit/9b106b164ffa02e823d783102c42790c76257494) |
 | 0.5.0 | 2026-10-12 | 브라우저 수집·대기열·드래그 선택·영구 삭제 | [c0b923b](https://github.com/Jeong-Hong/nest-library/commit/c0b923b395733f47b91c3fb033af84ab93ecb0dd) |
@@ -20,15 +20,16 @@
 
 - AI 창에 선택적인 **AI 두 모델 설치**를 추가했습니다. 공식 uv·Python·Ollama와 Gemma 4 E4B·EmbeddingGemma 2를 준비하고, 모델 실행 확인 후 경로와 연결 설정을 저장합니다.
 - 다운로드 크기·해시 검증, 중지·재시도·이어받기, 설치 실패 시 기존 설정 보존과 앱 재시작 후 앱 전용 Ollama 기동을 연결했습니다. 기존에 설정한 실행 환경과 모델은 재사용하고 전역 PATH·Python 등록·드라이버는 변경하지 않습니다.
-- 첫 Mac CI에서 확인된 uv의 관리형 Python 옵션 중복을 제거했습니다. 실행 환경 준비는 앱 전용 경로와 관리형 Python 환경 설정으로 제한합니다.
+- Mac CI에서 확인된 uv의 관리형 Python 옵션 중복을 제거하고 Electron 바이너리를 준비한 뒤 패키징하도록 수정했습니다. 실행 환경 준비는 앱 전용 경로와 관리형 Python 환경 설정으로 제한합니다.
 - 임베딩은 지원 GPU의 CUDA BF16을 유지하며 CPU FP32 실행을 추가했습니다. Mac 신규 설치는 CPU FP32를 사용하고 FP16은 사용하지 않습니다.
 - Apple Silicon·macOS14 이상용 앱 빌드와 GitHub Actions 검증 흐름을 추가했습니다. Mac 앱은 사용자 자료와 모델을 Application Support에 보관하고 Windows의 기존 data 저장 위치를 유지합니다.
 
 ### 데이터·검증·남은 제한
 
 - DB·벡터 형식 전환이나 기존 자료 이동은 없습니다. 별도 설치 기록과 실행 환경·모델 저장소를 추가합니다. 기존 Eagle·실사용 라이브러리·개인 프로필은 검증에 사용하지 않았습니다.
-- Windows에서 단위186개 중185개 통과·링크 권한1개 제외, 기존 파일 관리 UI11개·AI UI7개·설치 UI8개·패키지 설치 UI8개 통과. 공식 uv 실행과 실제 CPU FP32 텍스트·이미지 임베딩을 별도 자료로 확인했습니다.
-- Apple Silicon 네이티브 빌드·실행 검증은 이 커밋의 CI에서 수행하며 결과는 검증 요약에 추가합니다. Mac 앱은 ad-hoc 서명이며 Developer ID 서명·공증은 하지 않습니다. Windows 전용 전문 이미지 변환기는 Mac 앱에 포함하지 않습니다.
+- Windows에서 단위186개 중185개 통과·링크 권한1개 제외, 기존 파일 관리 UI11개·AI UI7개·설치 UI8개·패키지 설치 UI8개·패키지 디자인13개 통과. 공식 uv 실행과 실제 CPU FP32 텍스트·이미지 임베딩을 별도 자료로 확인했습니다. 최종 Windows 패키지의 src/ui와 실행 파일 해시를 대조했습니다.
+- 실제 Apple Silicon CI에서 단위48개, 공식 uv·새 Python/패키지·EmbeddingGemma 다운로드/해시·CPU FP32 텍스트/이미지·앱 전용 Ollama 실행5개, 완성 앱 설치 UI8개를 통과했습니다. arm64와 코드 서명을 검증한 공유용 ZIP을 생성했으며 다운로드 후 SHA-256과54개 src/ui 파일의 내용도 대조했습니다. [성공한 Mac 검증](https://github.com/Jeong-Hong/nest-library/actions/runs/38746525270).
+- Mac 앱은 ad-hoc 서명이며 Developer ID 서명·공증은 하지 않습니다. Windows 전용 전문 이미지 변환기는 Mac 앱에 포함하지 않습니다.
 - E4B의 신규 전체 가중치 다운로드·실제 태깅 추론과 여러 Mac 메모리 구성에서의 성능은 이번 네이티브 검사의 별도 범위입니다. 원클릭 설치는 Apple Silicon Mac과 Windows x64를 대상으로 하며 Intel Mac은 포함하지 않습니다.
 
 상세: [설치·Mac 배포·검증 범위](docs/AI-SETUP-0.8.0.md), [검증 요약](docs/verification/validation-0.8.0.json).

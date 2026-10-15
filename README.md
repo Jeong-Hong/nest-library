@@ -8,7 +8,7 @@ Eagle의 기능과 사용 흐름을 정적 분석하고 독립 코드로 재구�
 
 Windows는 start-packaged.cmd를 더블클릭합니다. desktop-v0.8.0\NestLibrary.exe를 직접 실행해도 됩니다. 전체 프로젝트 폴더 구조를 유지해 주세요. 전용 실행 파일은 Node/PATH를 바꾸지 않고 실행되며 기존 start.cmd도 소스 실행용으로 사용할 수 있습니다. 두 실행 방식은 같은 독립 data 폴더를 사용합니다.
 
-Apple Silicon Mac용 앱은 `npm run build:mac` 또는 저장소의 Apple Silicon Mac build에서 생성합니다. macOS14 이상 대상이며 `.app`은 자료를 `~/Library/Application Support/Nest Library/data`에 저장합니다. 개인 배포본은 Developer ID 서명·공증을 하지 않아 최초 실행 승인이 필요할 수 있습니다. [Mac 배포·AI 선택 설치·검증 범위](docs/AI-SETUP-0.8.0.md)를 확인하세요.
+Apple Silicon Mac용 공유 파일은 `NestLibrary-0.8.0-mac-arm64.zip`입니다. Mac에서 압축을 풀고 `Nest Library.app`을 응용 프로그램 폴더로 복사합니다. `npm run build:mac` 또는 저장소의 Apple Silicon Mac build에서 재생성할 수 있습니다. macOS14 이상 대상이며 `.app`은 자료를 `~/Library/Application Support/Nest Library/data`에 저장합니다. 개인 배포본은 Developer ID 서명·공증을 하지 않아 최초 실행 승인이 필요할 수 있습니다. [Mac 배포·AI 선택 설치·검증 범위](docs/AI-SETUP-0.8.0.md)를 확인하세요.
 
 첫 라이브러리에는 직접 만든 샘플 12개가 들어 있습니다. 파일/폴더 가져오기는 원본을 보존하고 복사합니다. Eagle 설치 경로, .library 경로, 링크 경유 입력은 제외합니다. 기존 Eagle 라이브러리를 자동으로 찾아 읽거나 수정하지 않습니다.
 
@@ -45,6 +45,8 @@ data/library: 자체 파일 복사본과 SQLite 메타데이터. 이전 JSON은 
 실행 파일은 src/ui의 배포 사본, Electron 44.7.0 및 고정 의존성을 포함합니다. data의 자료는 실행 패키지에 복사하지 않습니다. runtime/node-v24.21.0-win-x64는 개발용이며 전역 설치를 사용하지 않습니다. 작업/검증 자료는 work, 소스·분석·문서는 프로젝트 안에 있습니다.
 
 ## 검증과 제한
+
+0.8.0은 Windows 단위186개 중185개·링크 권한1개 제외, 기본 UI11개·AI UI7개·설치 UI8개·패키지 설치 UI8개·패키지 디자인13개를 통과했습니다. 실제 Apple Silicon에서 단위48개, 새 Python/패키지와 EmbeddingGemma 다운로드·CPU FP32 텍스트/이미지·Ollama 실행5개, 완성 앱 설치 UI8개를 통과하고 공유용 ZIP을 생성했습니다. E4B 전체 가중치의 새 다운로드와 Mac 실제 태깅 추론은 이번 검사에 포함하지 않았습니다. [0.8.0 결과](docs/verification/validation-0.8.0.json), [Mac CI](https://github.com/Jeong-Hong/nest-library/actions/runs/38746525270).
 
 0.7.0은 단위156개 중155개, 실제 앱 UI83개(화면 디자인13개·10,000건 가상 화면 포함), 패키지 화면 디자인13개를 통과했습니다. Windows 링크 fixture1개는 권한으로 건너뛰었습니다. 다크·라이트와 최소 창 크기, 세 가지 보기, AI 버튼·키보드 접근·글자 대비를 확인했습니다. 숨겨진 테스트 창의 캡처 시간 초과2건은 캡처 방식을 수정한 뒤 재검증했습니다. [0.7.0 결과](docs/verification/validation-0.7.0.json)와 [화면 검증 범위](docs/UI-0.7.0.md)를 확인하세요.
 

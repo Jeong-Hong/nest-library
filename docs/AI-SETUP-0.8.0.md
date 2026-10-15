@@ -4,7 +4,7 @@
 
 ## 지인이 사용하는 순서
 
-1. Apple Silicon용 Nest Library.app을 응용 프로그램 폴더에 복사하고 실행합니다.
+1. `NestLibrary-0.8.0-mac-arm64.zip`을 Mac에서 풀고 폴더 안의 `Nest Library.app`을 응용 프로그램 폴더에 복사하고 실행합니다. ZIP을 그대로 전달하며 Windows에서 `.app`을 풀어 다시 압축하지 않습니다.
 2. 왼쪽 **AI 검색 · 태깅 → AI 모델 설치 · 선택 기능 → AI 두 모델 설치**를 누릅니다.
 3. 다운로드·설치·실행 확인이 끝나면 **전체 색인 만들기**를 실행하고 문장 또는 이미지로 검색합니다.
 
@@ -27,7 +27,9 @@
 
 ## Mac 앱 만들기와 전달
 
-Apple Silicon Mac에서 `npm ci` 후 `npm run build:mac`을 실행합니다. Windows 실행 파일은 Mac에 전달하지 않습니다. `.github/workflows/mac-apple-silicon.yml`도 동일하게 Apple Silicon 러너에서 단위 검사, 격리된 Python·모델 실행 검사, `.app` 생성과 패키지 UI 검사를 수행한 뒤 ZIP을 보관하도록 구성했습니다. 실제 실행 결과는 저장소 Actions와 버전 검증 기록을 확인해야 합니다.
+Apple Silicon Mac에서 `npm ci` 후 `npm run build:mac`을 실행합니다. 빌드 명령이 Electron 바이너리도 준비합니다. `.github/workflows/mac-apple-silicon.yml`도 동일하게 Apple Silicon 러너에서 단위 검사, 격리된 Python·모델 실행 검사, `.app` 생성과 패키지 UI 검사를 수행한 뒤 ZIP을 보관합니다. Windows 실행 파일은 Mac에서 사용할 수 없습니다.
+
+0.8.0은 코드 `1f8452eb85be12f67fc9ed740b6455817f257baf`로 [Apple Silicon CI를 통과](https://github.com/Jeong-Hong/nest-library/actions/runs/38746525270)했습니다. 단위48개, 실제 새 실행 환경·EmbeddingGemma 텍스트/이미지·Ollama 실행5개, 완성 앱 설치 UI8개가 통과했습니다. 코드 서명 검증과 arm64 확인 후 ZIP을 생성했습니다. ZIP 크기는154,583,040바이트이며 SHA-256은 `01329893278d78334b5e9c3265fe901767e594bb400021a310a225212ba6967c`입니다. 다운로드한 ZIP의 체크섬과54개 src/ui 파일 내용(Windows CRLF와 Mac LF 차이 제외), 실행 파일 해시를 다시 대조했습니다. GitHub Actions 보관 파일은14일 후 만료되므로 내려받은 ZIP을 전달·보관합니다.
 
 이 개인 배포본의 `.app`은 ad-hoc 서명을 적용하며 Apple Developer ID 서명·공증은 하지 않습니다. 지인은 출처를 확인한 뒤 macOS 보안 설정에서 최초 실행을 허용해야 할 수 있습니다. 보안 기능을 전역으로 끄는 스크립트는 포함하지 않습니다. 정식 서명·공증에는 별도의 Apple 개발자 인증서와 계정 설정이 필요합니다. [Electron 배포 안내](https://www.electronjs.org/docs/latest/tutorial/tutorial-packaging).
 
