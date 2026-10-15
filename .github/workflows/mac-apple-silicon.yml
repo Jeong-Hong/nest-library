@@ -41,6 +41,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "desktop-mac-arm64-v$version" "NestLibrary-$version-mac-arm64.zip"
           shasum -a 256 "NestLibrary-$version-mac-arm64.zip" > "NestLibrary-$version-mac-arm64.zip.sha256"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
         with:
           name: NestLibrary-Apple-Silicon
           path: |

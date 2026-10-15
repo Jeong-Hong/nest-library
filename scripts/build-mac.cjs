@@ -6,8 +6,10 @@ const dest=path.join(root,'desktop-mac-arm64-v'+version),bundle=path.join(dest,'
 const identity=JSON.parse(fs.readFileSync(path.join(root,'.project-identity.json'),'utf8'));
 if(identity.id!=='nest-library-independent-project'||path.dirname(dest)!==root)throw Error('Wrong build root');
 if(fs.existsSync(dest))throw Error('Build output already exists; preserve it and use a fresh checkout for another build.');
+const electronBundle=path.resolve(path.dirname(require('electron')),'../..');
+if(!electronBundle.endsWith('.app')||!fs.existsSync(electronBundle))throw Error('Electron macOS application bundle is unavailable.');
 fs.mkdirSync(dest,{recursive:true});fs.writeFileSync(path.join(dest,'.nest-desktop-build.json'),JSON.stringify({application:identity.id,version,platform:'darwin',arch:'arm64'}));
-cp.execFileSync('/usr/bin/ditto',[path.join(root,'node_modules/electron/dist/Electron.app'),bundle]);
+cp.execFileSync('/usr/bin/ditto',[electronBundle,bundle]);
 for(const name of ['src','ui'])fs.cpSync(path.join(root,name),path.join(appRoot,name),{recursive:true});
 const manifest={...pkg};delete manifest.scripts;delete manifest.devDependencies;fs.writeFileSync(path.join(appRoot,'package.json'),JSON.stringify(manifest,null,2));
 fs.writeFileSync(path.join(appRoot,'.project-identity.json'),JSON.stringify({id:identity.id,version:1,storageMode:'userData'}));
@@ -16,7 +18,7 @@ for(const name of Object.keys(pkg.dependencies||{}))dependency(name);
 const executable=path.join(bundle,'Contents/MacOS/NestLibrary');fs.renameSync(path.join(bundle,'Contents/MacOS/Electron'),executable);
 const plist=path.join(bundle,'Contents/Info.plist');for(const [key,value]of Object.entries({CFBundleExecutable:'NestLibrary',CFBundleName:'Nest Library',CFBundleDisplayName:'Nest Library',CFBundleIdentifier:'dev.nestlibrary.desktop',CFBundleShortVersionString:version,CFBundleVersion:version,LSMinimumSystemVersion:'14.0'}))cp.execFileSync('/usr/libexec/PlistBuddy',['-c','Set :'+key+' '+value,plist]);
 const defaultApp=path.join(bundle,'Contents/Resources/default_app.asar');if(fs.existsSync(defaultApp))fs.unlinkSync(defaultApp);
-for(const name of ['LICENSE','LICENSES.chromium.html']){const file=path.join(root,'node_modules/electron/dist',name);if(fs.existsSync(file))fs.copyFileSync(file,path.join(dest,name));}
+for(const name of ['LICENSE','LICENSES.chromium.html']){const file=path.join(path.dirname(electronBundle),name);if(fs.existsSync(file))fs.copyFileSync(file,path.join(dest,name));}
 const signed=new Set();function signNative(folder){for(const name of fs.readdirSync(folder)){const file=path.join(folder,name),stat=fs.lstatSync(file);if(stat.isDirectory())signNative(file);else if(stat.isFile()&&/\.(node|dylib)$/.test(name)){const real=fs.realpathSync(file);if(!signed.has(real)){cp.execFileSync('/usr/bin/codesign',['--force','--sign','-',file]);signed.add(real);}}}}
 signNative(path.join(appRoot,'node_modules'));
 cp.execFileSync('/usr/bin/codesign',['--deep','--force','--sign','-','--entitlements',path.join(root,'scripts/mac-entitlements.plist'),bundle]);
