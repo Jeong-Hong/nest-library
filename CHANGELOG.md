@@ -20,6 +20,7 @@
 
 - AI 창에 선택적인 **AI 두 모델 설치**를 추가했습니다. 공식 uv·Python·Ollama와 Gemma 4 E4B·EmbeddingGemma 2를 준비하고, 모델 실행 확인 후 경로와 연결 설정을 저장합니다.
 - 다운로드 크기·해시 검증, 중지·재시도·이어받기, 설치 실패 시 기존 설정 보존과 앱 재시작 후 앱 전용 Ollama 기동을 연결했습니다. 기존에 설정한 실행 환경과 모델은 재사용하고 전역 PATH·Python 등록·드라이버는 변경하지 않습니다.
+- 첫 Mac CI에서 확인된 uv의 관리형 Python 옵션 중복을 제거했습니다. 실행 환경 준비는 앱 전용 경로와 관리형 Python 환경 설정으로 제한합니다.
 - 임베딩은 지원 GPU의 CUDA BF16을 유지하며 CPU FP32 실행을 추가했습니다. Mac 신규 설치는 CPU FP32를 사용하고 FP16은 사용하지 않습니다.
 - Apple Silicon·macOS14 이상용 앱 빌드와 GitHub Actions 검증 흐름을 추가했습니다. Mac 앱은 사용자 자료와 모델을 Application Support에 보관하고 Windows의 기존 data 저장 위치를 유지합니다.
 
