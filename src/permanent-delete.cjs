@@ -4,6 +4,8 @@ const { DatabaseSync } = require('node:sqlite');
 const { assertSafePath } = require('./store.cjs');
 
 function ownedFile(library, item) {
+  // Linked assets own only their catalog record. Never resolve or unlink the source.
+  if (item.source) return null;
   if (!/^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9]{1,16})?$/.test(item.fileName)) throw new Error('Invalid deletion file name');
   library._assertWritable();
   const file = path.resolve(library.files, item.fileName);
@@ -66,7 +68,7 @@ function permanentlyDelete(library, ids, { dbFile, recover = false } = {}) {
     }
     for (const item of items()) {
       const file = ownedFile(library, item);
-      try { fs.unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      if(file)try { fs.unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
     const cacheIdentities = [];
     library.db.exec('BEGIN IMMEDIATE');
@@ -79,7 +81,8 @@ function permanentlyDelete(library, ids, { dbFile, recover = false } = {}) {
       for (const item of items()) {
         const current = library.getItem(item.id);
         if (!current.trashedAt || current.fileName !== item.fileName) throw new Error('Deletion identity changed');
-        cacheIdentities.push(item.sha256 + ':' + item.ext);
+        if(item.source)library.db.prepare('INSERT OR IGNORE INTO linked_exclusions VALUES (?,?)').run(item.source.rootId,process.platform==='win32'?item.source.relativePath.toLowerCase():item.source.relativePath);
+        cacheIdentities.push((item.contentHash || item.sha256) + ':' + item.ext);
         removeSearch.run(item.id); removeOrders.run(item.id); removeAsset.run(item.id); removeIntent.run(item.id);
       }
       const meta = { ...library.meta, revision: library.meta.revision + 1 };

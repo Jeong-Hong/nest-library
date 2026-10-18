@@ -30,10 +30,11 @@ jobs:
           architecture: arm64
           cache: npm
       - run: npm ci
-      - run: node --test test/ai.test.cjs test/ai-installer.test.cjs test/app-paths.test.cjs
+      - run: node --test test/ai.test.cjs test/ai-installer.test.cjs test/app-paths.test.cjs test/linked-folders.test.cjs
       - run: node test/ai-installer-native.test.cjs --full-runtime
       - run: node scripts/build-mac.cjs
       - run: node test/ai-setup-ui.test.cjs --packaged
+      - run: node test/linked-folders-ui.test.cjs --packaged
       - name: Archive verified application
         shell: bash
         run: |

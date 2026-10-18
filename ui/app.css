@@ -554,3 +554,5 @@
   :root button,.item-card { transition:none; }
   .toast { animation:none; }
 }
+.linked-source-info{display:flex;flex-direction:column;gap:7px;padding:12px;margin:8px 0 14px;border:1px solid var(--border);border-radius:8px;font-size:12px;overflow-wrap:anywhere}
+.linked-source-info small{opacity:.8}.linked-folders-list{display:flex;flex-direction:column;gap:12px;max-height:50vh;overflow:auto}.linked-folder-entry{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere}.linked-folder-actions{display:flex;flex-wrap:wrap;gap:8px}

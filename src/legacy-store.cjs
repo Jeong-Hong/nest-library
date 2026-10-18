@@ -411,6 +411,7 @@ class Library {
   _validateState(state, { checkOwnedPaths = true } = {}) {
     if (!state || state.application !== APPLICATION || state.version !== VERSION || state.root !== normalizedPath(this.root) || typeof state.libraryId !== 'string') throw new Error('Library manifest identity or version mismatch.');
     if (!Array.isArray(state.items) || !Array.isArray(state.folders) || !Array.isArray(state.smartFolders) || !state.settings || typeof state.settings !== 'object') throw new Error('Invalid library manifest.');
+    require('./linked-paths.cjs').validateConnections(state);
     if (state.tagGroups !== undefined && !Array.isArray(state.tagGroups)) throw new Error('Invalid tag groups in manifest.');
     if (state.revision !== undefined && (!Number.isSafeInteger(state.revision) || state.revision < 0)) throw new Error('Invalid manifest revision.');
     const ids = new Set();
@@ -446,7 +447,7 @@ class Library {
       // Filenames are flat and validated above; the owned directory's ancestry
       // is guarded once. Check individual entries without repeating every parent
       // filesystem lookup for each unchanged item.
-      if (checkOwnedPaths) {
+      if (checkOwnedPaths && !item.source) {
         try { if (fs.lstatSync(path.join(this.files, item.fileName)).isSymbolicLink()) throw new Error('Symbolic links and junctions are not allowed.'); }
         catch (error) { if (error.code !== 'ENOENT') throw error; }
       }
@@ -1078,10 +1079,11 @@ class Library {
   resolveItemFile(id) {
     this._assertWritable();
     const item = this._items([id])[0];
+    if (item.source) return require('./linked-paths.cjs').resolveSource(this, item);
     const file = assertSafePath(path.join(this.files, item.fileName));
     if (!fs.statSync(file).isFile()) throw new Error('The stored file is missing or is not a regular file.');
     return file;
   }
 }
 
-module.exports = { Library, MAX_FILE_SIZE, assertSafePath, clone, normalizedPath, APPLICATION, VERSION, DEFAULT_SETTINGS, SORT_FIELDS, searchTokens, text, tagList, idList, numericValue, rating, normalizedDate, normalizedColor, matchesColor };
+module.exports = { Library, MAX_FILE_SIZE, assertSafePath, clone, normalizedPath, APPLICATION, VERSION, DEFAULT_SETTINGS, SORT_FIELDS, searchTokens, text, tagList, idList, numericValue, rating, normalizedDate, normalizedColor, matchesColor, TYPES, FORBIDDEN_EXTENSIONS, hashFile, imageDimensions };

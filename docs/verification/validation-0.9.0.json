@@ -1,0 +1,102 @@
+{
+  "version": "0.9.0",
+  "verifiedAt": "2026-10-18T09:25:46.394Z",
+  "dateAsiaSeoul": "2026-10-18",
+  "platform": "Windows x64",
+  "passed": true,
+  "unit": {
+    "total": 201,
+    "passed": 200,
+    "failed": 0,
+    "skipped": 1,
+    "linkedFolderCases": 15
+  },
+  "ui": {
+    "existingBasic": 11,
+    "existingAI": 7,
+    "existingTrash": 7,
+    "linkedSource": 8,
+    "linkedPackaged": 8,
+    "packagedCases": [
+      {
+        "name": "connect button registers original folder, asynchronously displays originals and creates no file copies",
+        "passed": true
+      },
+      {
+        "name": "inspector saves Korean tags, rating and notes into the actual original with clear saved state",
+        "passed": true
+      },
+      {
+        "name": "new files appear automatically and external renames preserve item identity and tags",
+        "passed": true
+      },
+      {
+        "name": "unavailable source files remain in the catalog and reappear without losing metadata",
+        "passed": true
+      },
+      {
+        "name": "unsupported original metadata is explicitly shown and stored only in the app",
+        "passed": true
+      },
+      {
+        "name": "disconnected drives are distinguished from deleted files and folder management reconnects the source",
+        "passed": true
+      },
+      {
+        "name": "app permanent removal preserves the source image and does not rediscover its excluded path",
+        "passed": true
+      },
+      {
+        "name": "connection management explains metadata storage and disconnect preserves every original",
+        "passed": true
+      }
+    ]
+  },
+  "package": {
+    "directory": "desktop-v0.9.0",
+    "sourceFilesMatched": 58,
+    "sourceManifestSHA256": "68704f5690e8b14cdeb7797db19a35d0905ef5bbbd1836f668f245e76630e759",
+    "executableSHA256": "2529b494f4123f152bce346051f7bd855ef95006424a561953cf17c49a3d1ba8",
+    "exiftoolVendored": "39.0.1",
+    "exiftoolWindows": "13.59.3"
+  },
+  "originalMetadata": {
+    "testedFormats": [
+      "JPEG",
+      "PNG",
+      "WebP",
+      "TIFF"
+    ],
+    "fields": [
+      "tags",
+      "rating",
+      "notes"
+    ],
+    "pixelPreservation": true,
+    "cameraExifPreservation": true,
+    "temporaryOutputMetadataAndImageHashVerification": true,
+    "sourceConflictPreservation": true,
+    "noPersistentSidecarsOrCopies": true
+  },
+  "embedding": {
+    "originalPathInput": true,
+    "documentAndImageIndex": true,
+    "workerVectorSearch": true,
+    "metadataWriteKeepsValidVectorSignature": true,
+    "inference": "deterministic test model; no new real model inference"
+  },
+  "dataSafety": {
+    "realEagleAndUserLibrariesUsed": false,
+    "existingCopiesMigratedOrDeleted": false,
+    "originalDeletionByApp": false,
+    "backupContainsLinkedOriginalFiles": false,
+    "restoredConnectionsPaused": true,
+    "exclusionsSurviveBackup": true
+  },
+  "limitations": [
+    "Only JPG/JPEG, PNG, WebP, TIF/TIFF receive original metadata writes; other formats retain app metadata only.",
+    "125-source batching tested; maximum-size folders, NAS/cloud contention and long-running removable-drive stress not tested.",
+    "Original folder backup remains separate. Temporary output may remain after abnormal interruption.",
+    "macOS execution not performed on this Windows PC; native source and packaged checks added to Mac CI."
+  ]
+}

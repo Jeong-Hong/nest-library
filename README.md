@@ -1,4 +1,4 @@
-# Nest Library 0.8.0
+# Nest Library 0.9.0
 
 [버전별 변경 이력](CHANGELOG.md)
 
@@ -6,11 +6,11 @@ Eagle의 기능과 사용 흐름을 정적 분석하고 독립 코드로 재구�
 
 ## 실행
 
-Windows는 start-packaged.cmd를 더블클릭합니다. desktop-v0.8.0\NestLibrary.exe를 직접 실행해도 됩니다. 전체 프로젝트 폴더 구조를 유지해 주세요. 전용 실행 파일은 Node/PATH를 바꾸지 않고 실행되며 기존 start.cmd도 소스 실행용으로 사용할 수 있습니다. 두 실행 방식은 같은 독립 data 폴더를 사용합니다.
+Windows는 start-packaged.cmd를 더블클릭합니다. desktop-v0.9.0\NestLibrary.exe를 직접 실행해도 됩니다. 전체 프로젝트 폴더 구조를 유지해 주세요. 전용 실행 파일은 Node/PATH를 바꾸지 않고 실행되며 기존 start.cmd도 소스 실행용으로 사용할 수 있습니다. 두 실행 방식은 같은 독립 data 폴더를 사용합니다.
 
-Apple Silicon Mac용 공유 파일은 `NestLibrary-0.8.0-mac-arm64.zip`입니다. Mac에서 압축을 풀고 `Nest Library.app`을 응용 프로그램 폴더로 복사합니다. `npm run build:mac` 또는 저장소의 Apple Silicon Mac build에서 재생성할 수 있습니다. macOS14 이상 대상이며 `.app`은 자료를 `~/Library/Application Support/Nest Library/data`에 저장합니다. 개인 배포본은 Developer ID 서명·공증을 하지 않아 최초 실행 승인이 필요할 수 있습니다. [Mac 배포·AI 선택 설치·검증 범위](docs/AI-SETUP-0.8.0.md)를 확인하세요.
+Apple Silicon Mac의 이전 검증 공유 파일은 `NestLibrary-0.8.0-mac-arm64.zip`입니다. 0.9.0은 같은 소스의 Mac CI에서 새 패키지와 폴더 연결 검증을 생성합니다. 이 Windows PC에서는 0.9.0 Mac 실행을 검증하지 않았습니다. Mac에서 압축을 풀고 `Nest Library.app`을 응용 프로그램 폴더로 복사합니다. `npm run build:mac` 또는 저장소의 Apple Silicon Mac build에서 재생성할 수 있습니다. macOS14 이상 대상이며 `.app`은 자료를 `~/Library/Application Support/Nest Library/data`에 저장합니다. 개인 배포본은 Developer ID 서명·공증을 하지 않아 최초 실행 승인이 필요할 수 있습니다. [Mac 배포·AI 선택 설치·검증 범위](docs/AI-SETUP-0.8.0.md)를 확인하세요.
 
-첫 라이브러리에는 직접 만든 샘플 12개가 들어 있습니다. 파일/폴더 가져오기는 원본을 보존하고 복사합니다. Eagle 설치 경로, .library 경로, 링크 경유 입력은 제외합니다. 기존 Eagle 라이브러리를 자동으로 찾아 읽거나 수정하지 않습니다.
+첫 라이브러리에는 직접 만든 샘플 12개가 들어 있습니다. **폴더 연결**은 파일을 복사하지 않고 원본 폴더와 하위 폴더를 자동 확인합니다. 파일 가져오기·웹/클립보드 수집은 앱 저장소에 복사합니다. 연결된 JPEG·PNG·WebP·TIFF의 태그·별점·메모는 원본에 기록하며, 다른 형식과 이미지 영역 주석·앱 이름·URL·분류는 앱 DB에 저장합니다. [폴더 연결·원본 메타데이터 안내](docs/LINKED-FOLDERS-0.9.0.md). Eagle 설치 경로, .library 경로, 링크 경유 입력은 제외합니다. 기존 Eagle 라이브러리를 자동으로 찾아 읽거나 수정하지 않습니다.
 
 ## 사용할 수 있는 기능
 
@@ -38,13 +38,15 @@ Ctrl+F 검색, Ctrl+I 또는 Ctrl+O 파일 가져오기, 라이브러리에서 C
 
 ## 저장 및 복구
 
-data/library: 자체 파일 복사본과 SQLite 메타데이터. 이전 JSON은 전환 후 보존본. data/profile: 자체 프로필. data/cache: 용량 제한 썸네일 캐시. data/backups: 검증 백업. data/restored-libraries: 복구한 별도 라이브러리. data/exports: 내보낸 메타데이터. data/ai: 로컬 AI 설정과 벡터 색인. data/capture-queue.sqlite: 독립 수집 요청·결과. 복구 후 선택은 data/library-location.json에 유지합니다. 원래 라이브러리는 보존합니다.
+data/library: SQLite 관리 정보·원본 폴더 연결과 앱이 수집한 파일. 연결된 원본은 이곳에 복사하지 않습니다. 이전 JSON은 전환 후 보존본. data/profile: 자체 프로필. data/cache: 용량 제한 썸네일 캐시. data/backups: 검증 백업. data/restored-libraries: 복구한 별도 라이브러리. data/exports: 내보낸 메타데이터. data/ai: 로컬 AI 설정과 벡터 색인. data/capture-queue.sqlite: 독립 수집 요청·결과. 복구 후 선택은 data/library-location.json에 유지합니다. 원래 라이브러리는 보존합니다.
 
-일반 삭제는 휴지통 이동이며 사진·태그·벡터를 보존해 복원할 수 있습니다. 휴지통의 **선택 항목 영구 삭제** 또는 **휴지통 비우기**는 확인 후 현재 라이브러리의 파일 복사본·메타데이터·해당 자료의 이미지/텍스트 벡터를 제거합니다. 휴지통에서 Delete 키와 우클릭 메뉴로도 사용할 수 있습니다. 영구 삭제는 실행 취소할 수 없으며 세션의 실행 취소 기록을 비웁니다. 가져오기 전 원본, 기존 백업·내보내기·이전 JSON 보존본은 그대로 유지합니다. 삭제 도중 파일 잠금이나 앱 종료가 발생하면 삭제 기록을 유지하고 재시도/다음 실행에서 정리를 이어갑니다. AI·대량 편집 중에는 완료 후 삭제해야 합니다. 디스크 용량 축소나 저장매체의 복구 불가능한 덮어쓰기를 보장하는 기능은 아닙니다.
+일반 삭제는 휴지통 이동이며 사진·태그·벡터를 보존해 복원할 수 있습니다. 휴지통의 **선택 항목 영구 삭제** 또는 **휴지통 비우기**는 확인 후 현재 라이브러리의 파일 복사본·메타데이터·해당 자료의 이미지/텍스트 벡터를 제거합니다. 휴지통에서 Delete 키와 우클릭 메뉴로도 사용할 수 있습니다. 영구 삭제는 실행 취소할 수 없으며 세션의 실행 취소 기록을 비웁니다. 연결된 항목의 영구 삭제는 앱 목록·해당 벡터와 캐시만 제거하며 원본 파일과 원본 메타데이터는 보존합니다. 같은 연결의 제외된 상대경로는 재추가하지 않습니다. 연결된 원본은 앱 백업에 포함되지 않으므로 별도로 백업해야 합니다. 백업에서 복구한 원본 연결은 일시 중지되며 다시 연결 후 사용합니다. 기존 백업·내보내기·이전 JSON 보존본은 유지합니다. 삭제 도중 파일 잠금이나 앱 종료가 발생하면 삭제 기록을 유지하고 재시도/다음 실행에서 정리를 이어갑니다. AI·대량 편집 중에는 완료 후 삭제해야 합니다. 디스크 용량 축소나 저장매체의 복구 불가능한 덮어쓰기를 보장하는 기능은 아닙니다.
 
 실행 파일은 src/ui의 배포 사본, Electron 44.7.0 및 고정 의존성을 포함합니다. data의 자료는 실행 패키지에 복사하지 않습니다. runtime/node-v24.21.0-win-x64는 개발용이며 전역 설치를 사용하지 않습니다. 작업/검증 자료는 work, 소스·분석·문서는 프로젝트 안에 있습니다.
 
 ## 검증과 제한
+
+0.9.0은 Windows 단위201개 중200개 통과·링크 권한1개 제외, 기존 기본 UI11개·AI UI7개·휴지통 UI7개와 새 폴더 연결 UI8개·실행 패키지 연결 UI8개를 검증했습니다. 연결 이미지 임베딩·벡터 검색은 고정 응답 모델을 사용해 경로·색인·검색 연결을 확인했으며, 새 실제 모델 추론은 이번 검사에 포함하지 않았습니다. [폴더 연결 검증·제한](docs/LINKED-FOLDERS-0.9.0.md).
 
 0.8.0은 Windows 단위186개 중185개·링크 권한1개 제외, 기본 UI11개·AI UI7개·설치 UI8개·패키지 설치 UI8개·패키지 디자인13개를 통과했습니다. 실제 Apple Silicon에서 단위48개, 새 Python/패키지와 EmbeddingGemma 다운로드·CPU FP32 텍스트/이미지·Ollama 실행5개, 완성 앱 설치 UI8개를 통과하고 공유용 ZIP을 생성했습니다. E4B 전체 가중치의 새 다운로드와 Mac 실제 태깅 추론은 이번 검사에 포함하지 않았습니다. [0.8.0 결과](docs/verification/validation-0.8.0.json), [Mac CI](https://github.com/Jeong-Hong/nest-library/actions/runs/38746525270).
 

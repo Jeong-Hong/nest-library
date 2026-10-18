@@ -11,7 +11,7 @@ test('SQLite is authoritative, bounded reads and single-row edits survive restar
 });
 test('legacy JSON migrates atomically and remains byte-for-byte unchanged after later SQLite edits',t=>{
  const f=fixture(t),old=f.open(true),item=old.importFiles([f.file('legacy.txt')]).added[0];old.updateItems([item.id],{tags:['Keep'],notes:'기존 메모'});const expected=old.snapshot(),before=fs.readFileSync(old.manifest);old.close();
- const migrated=f.open();assert.deepEqual(migrated.snapshot(),expected);migrated.updateItems([item.id],{rating:5});assert.deepEqual(fs.readFileSync(migrated.legacyManifest),before);assert.equal(migrated.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+ const migrated=f.open();assert.deepEqual(migrated.snapshot(),{...expected,linkedFolders:[]});migrated.updateItems([item.id],{rating:5});assert.deepEqual(fs.readFileSync(migrated.legacyManifest),before);assert.equal(migrated.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
 });
 test('catalog folder counts include descendants once and stay consistent after trash',t=>{
  const f=fixture(t),lib=f.open(),parent=lib.createFolder({name:'Parent'}),child=lib.createFolder({name:'Child',parentId:parent.id}),items=lib.importFiles([f.file('a.txt'),f.file('b.txt')],{folderId:child.id}).added;

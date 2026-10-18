@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const call = (method, ...args) => ipcRenderer.invoke(`nest:${method}`, ...args);
 const api = {};
+for(const name of ['linkedFolderStatus','scanLinkedFolders','retryFileMetadata','relinkFolder','disconnectFolder'])api[name]=(...args)=>call(name,...args);
 for(const name of ['aiSetupStatus','aiSetupStart','aiSetupCancel','aiSetupSource'])api[name]=(...args)=>call(name,...args);
 api.permanentlyDelete = ids => call('permanentlyDelete', ids);
 for (const method of ['snapshot', 'query', 'createFolder', 'updateFolder', 'deleteFolder', 'createTagGroup', 'updateTagGroup', 'deleteTagGroup', 'renameTag', 'mergeTags', 'removeTags', 'createSmartFolder', 'updateSmartFolder', 'deleteSmartFolder', 'updateItems', 'trashItems', 'restoreItems', 'setSettings', 'info', 'importFiles', 'reveal', 'openExternal', 'exportMetadata']) api[method] = (...args) => call(method, ...args);

@@ -22,6 +22,7 @@ const { AnalysisQueue } = require('./analysis-queue.cjs');
 const { CaptureQueue } = require('./capture-queue.cjs');
 const {ImagePreviewCache}=require('./image-preview-cache.cjs');
 const {SPECIAL,isImageItem}=require('./image-formats.cjs');
+const {LinkedController}=require('./linked-controller.cjs');
 
 const codeRoot = path.resolve(__dirname, '..');
 const identity = JSON.parse(fs.readFileSync(path.join(codeRoot, '.project-identity.json'), 'utf8'));
@@ -55,7 +56,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'thumb', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'preview', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
-let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, aiSetup, backgroundPool, analysisQueue,captureQueue,imagePreviewCache;
+let win, library, backupManager, thumbnailCache, captureService, localAPI, apiError, pluginManager, aiService, aiSetup, backgroundPool, analysisQueue,captureQueue,imagePreviewCache,linkedController;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 const uiRoot = path.join(codeRoot, 'ui');
 const pdfViewerOrigin = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
@@ -70,7 +71,7 @@ function mediaFile(id) {
   // The store owns all file coordinates; renderer supplies identifiers only.
   const file = library.resolveItemFile(id);
   const filesRoot = path.resolve(library.root, 'files');
-  if (!file.startsWith(filesRoot + path.sep)) throw new Error('Invalid stored coordinate');
+  if (!item.source && !file.startsWith(filesRoot + path.sep)) throw new Error('Invalid stored coordinate');
   assertOrdinaryPath(file);
   const stat = fs.statSync(file);
   if (!stat.isFile()) throw new Error('Not a regular media file');
@@ -126,7 +127,7 @@ function registerProtocols() {
       const { item, file, stat } = mediaFile(decodeURIComponent(url.pathname.slice(1)));
 
       if (!['video', 'document'].includes(item.kind) && !isImageItem(item)) return placeholder(item);
-      const buffer = await thumbnailCache.get(item.sha256+':'+item.ext, async () => {
+      const buffer = await thumbnailCache.get((item.contentHash||item.sha256)+':'+item.ext, async () => {
         let image;
         if (isImageItem(item)) return Buffer.from(await backgroundPool.run('thumbnail',{root:library.root,itemId:item.id},10));
         else try { image = await nativeImage.createThumbnailFromPath(file, { width: 640, height: 640 }); } catch { image = nativeImage.createFromPath(file); }
@@ -139,7 +140,7 @@ function registerProtocols() {
     } catch { return new Response('Not found', { status: 404 }); }
   });
   protocol.handle('preview', async request => {
-    try {const url=new URL(request.url);if(url.hostname!=='library')throw Error('Invalid origin');const owner=library,{item}=mediaFile(decodeURIComponent(url.pathname.slice(1)));if(!isImageItem(item))return new Response('Unsupported',{status:415});const raw=url.searchParams.get('scene')||'0';if(!/^\d{1,3}$/.test(raw)||Number(raw)>255)throw Error('Invalid image layer');const scene=Number(raw),buffer=await imagePreviewCache.get(item.sha256+':'+item.ext,scene,()=>backgroundPool.run('previewImage',{root:owner.root,itemId:item.id,scene},10));return new Response(buffer,{headers:{'Content-Type':'image/png','Cache-Control':'no-store','Access-Control-Allow-Origin':'app-ui://nest','X-Content-Type-Options':'nosniff'}});}catch{return new Response('Preview unavailable',{status:422});}
+    try {const url=new URL(request.url);if(url.hostname!=='library')throw Error('Invalid origin');const owner=library,{item}=mediaFile(decodeURIComponent(url.pathname.slice(1)));if(!isImageItem(item))return new Response('Unsupported',{status:415});const raw=url.searchParams.get('scene')||'0';if(!/^\d{1,3}$/.test(raw)||Number(raw)>255)throw Error('Invalid image layer');const scene=Number(raw),buffer=await imagePreviewCache.get((item.contentHash||item.sha256)+':'+item.ext,scene,()=>backgroundPool.run('previewImage',{root:owner.root,itemId:item.id,scene},10));return new Response(buffer,{headers:{'Content-Type':'image/png','Cache-Control':'no-store','Access-Control-Allow-Origin':'app-ui://nest','X-Content-Type-Options':'nosniff'}});}catch{return new Response('Preview unavailable',{status:422});}
   });
 }
 async function analyzeImported(result,target=library,{automaticAI=true}={}){
@@ -155,7 +156,7 @@ async function backgroundMutation(action,payload){
  if(bulkMutationBusy||aiService?.busy())throw new Error('진행 중인 메타데이터·AI 작업이 끝난 뒤 다시 시도해 주세요.');
  bulkMutationBusy=true;const paused=analysisQueue.paused,target=library,startedRevision=target.meta.revision;analysisQueue.pause(true);aiService.autoPaused=true;
  try{while(analysisQueue.running.size)await new Promise(resolve=>setTimeout(resolve,25));const result=await backgroundPool.run(action,{root:target.root,...payload},5);target.refresh();if(result.historyDropped)target.clearMetadataHistory();else if(result.history){target._undo.push(Buffer.from(result.history,'base64'));target._redo=[];while(target._undo.length>10||target.getHistoryInfo().bytes>64*1024*1024)target._undo.shift();}delete result.history;delete result.historyDropped;return result;}
- finally{try{if(action==='permanentlyDelete'){target.refresh();if(target.meta.revision!==startedRevision||target.db.prepare('SELECT 1 FROM permanent_deletions LIMIT 1').get())target.clearMetadataHistory();}}finally{bulkMutationBusy=false;aiService.autoPaused=false;analysisQueue.pause(paused);aiService._drainAuto();}}
+ finally{try{if(action==='permanentlyDelete'){target.refresh();if(target.meta.revision!==startedRevision||target.db.prepare('SELECT 1 FROM permanent_deletions LIMIT 1').get())target.clearMetadataHistory();}}finally{if(['permanentlyDelete','disconnectFolder'].includes(action))for(const [key,job]of analysisQueue.pending)if(job.target===target&&!target._itemMap().get(job.id))analysisQueue.pending.delete(key);bulkMutationBusy=false;aiService.autoPaused=false;analysisQueue.pause(paused);aiService._drainAuto();}}
 }
 async function changeMetadataHistory(direction){const source=direction==='before'?library._undo:library._redo,target=direction==='before'?library._redo:library._undo,buffer=source.at(-1);if(buffer){const entry=JSON.parse(buffer.toString('utf8'));if(entry.items.length>1000&&Object.keys(entry).length===1){await backgroundMutation('applyHistory',{history:buffer.toString('base64'),direction});source.pop();target.push(buffer);return {changed:true,history:library.getHistoryInfo()};}}return direction==='before'?library.undoMetadata():library.redoMetadata();}
 function scheduleAnalysisChanged(){if(analysisNotifyTimer)return;analysisNotifyTimer=setTimeout(()=>{analysisNotifyTimer=null;notifyChanged('analysis');},300);}
@@ -164,7 +165,7 @@ function sendCommand(command){if(win&&!win.isDestroyed())win.webContents.send('n
 function createMenu(){
  const command=(label,value,accelerator)=>({label,accelerator,click:()=>sendCommand(value)});
  Menu.setApplicationMenu(Menu.buildFromTemplate([
-  {label:'파일',submenu:[command('자료 가져오기','import','CmdOrCtrl+O'),command('폴더 가져오기','import-folder'),command('새 폴더','new-folder','CmdOrCtrl+Shift+N'),{type:'separator'},command('백업 및 복구','backup'),{role:'quit',label:'종료'}]},
+  {label:'파일',submenu:[command('자료 가져오기','import','CmdOrCtrl+O'),command('폴더 연결','import-folder'),command('새 폴더','new-folder','CmdOrCtrl+Shift+N'),{type:'separator'},command('백업 및 복구','backup'),{role:'quit',label:'종료'}]},
   {label:'편집',submenu:[{label:'실행 취소',accelerator:'CmdOrCtrl+Z',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.undo():sendCommand('undo'))},{label:'다시 실행',accelerator:'CmdOrCtrl+Shift+Z',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.redo():sendCommand('redo'))},{type:'separator'},{role:'cut',label:'잘라내기'},{role:'copy',label:'복사'},{label:'붙여넣기',accelerator:'CmdOrCtrl+V',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; if(el?.matches('input,textarea,[contenteditable=true]'))return 'text'; return document.querySelector('dialog[open]')?'dialog':'library'; })()").then(target=>{if(target==='text')win.webContents.paste();else if(target==='library')sendCommand('paste');})},{label:'모두 선택',accelerator:'CmdOrCtrl+A',click:()=>win?.webContents.executeJavaScript("(() => { const el=document.activeElement; return !!el?.matches('input,textarea,[contenteditable=true]'); })()").then(text=>text?win.webContents.selectAll():sendCommand('select-all'))}]},
   {label:'보기',submenu:[command('격자 보기','layout-grid'),command('목록 보기','layout-list'),command('정보 패널','toggle-inspector'),{type:'separator'},command('어두운 테마','theme-dark'),command('밝은 테마','theme-light')]},
   {label:'도구',submenu:[command('AI 검색 및 자동 태깅','ai'),command('웹 자료 수집','capture'),command('클립보드 수집','paste','CmdOrCtrl+Shift+V'),command('유사 및 중복 자료','similar'),command('브라우저·로컬 API 연결','integration'),command('플러그인 액션','plugins')]}
@@ -175,7 +176,7 @@ function registerIPC() {
   function handle(name, fn) {
     ipcMain.handle(`nest:${name}`, async (event, ...args) => {
       if (!win || event.sender !== win.webContents || !event.senderFrame.url.startsWith('app-ui://nest/')) throw new Error('Unauthorized app frame');
-      if(bulkMutationBusy&&!['snapshot','query','queryPage','queryIds','getItems','catalog','info','analysisStatus','getHistoryInfo','listPlugins','aiStatus','aiSetupStatus','aiSetupCancel','apiInfo','listBackups','reveal','openExternal','copyAPIToken'].includes(name))throw new Error('대량 메타데이터 작업을 처리 중입니다. 완료 후 다시 시도해 주세요.');
+      if(bulkMutationBusy&&!['snapshot','query','queryPage','queryIds','getItems','catalog','info','analysisStatus','getHistoryInfo','linkedFolderStatus','listPlugins','aiStatus','aiSetupStatus','aiSetupCancel','apiInfo','listBackups','reveal','openExternal','copyAPIToken'].includes(name))throw new Error('대량 메타데이터 작업을 처리 중입니다. 완료 후 다시 시도해 주세요.');
       if(aiSetup?.active&&['aiConfigure','aiCheck','aiStart','aiSearch'].includes(name))throw new Error('AI 설치가 끝난 뒤 다시 시도해 주세요.');
       return fn(...args);
     });
@@ -186,6 +187,11 @@ function registerIPC() {
   handle('catalog',()=>backgroundPool.run('catalog',{root:library.root},20));
   handle('queryIds',(filters,range)=>backgroundPool.run('queryIds',{root:library.root,filters:filters||{},range:range||{}},20));
   handle('getItems',ids=>library.getItems(ids));
+  handle('linkedFolderStatus',()=>{library.refresh();return {roots:library.meta.linkedFolders,busy:!!linkedController.active,pending:library.db.prepare("SELECT count(*) AS n FROM assets WHERE json_extract(data,'$.source.metadata.state')='pending'").get().n};});
+  handle('scanLinkedFolders',async()=>{await linkedController.idle();return linkedController.tick();});
+  handle('retryFileMetadata',async ids=>{const result=await linkedController.operation('retryFileMetadata',{ids});analysisQueue.resumePending();return result;});
+  handle('relinkFolder',async id=>{const selection=await dialog.showOpenDialog(win,{title:'원본 폴더 다시 연결',properties:['openDirectory']});if(selection.canceled)return {canceled:true};assertLinkedSelection(selection.filePaths[0]);return linkedController.operation('relinkFolder',{id,source:selection.filePaths[0]});});
+  handle('disconnectFolder',async id=>{aiService.guard();await linkedController.idle();const ids=library.db.prepare("SELECT id FROM assets WHERE json_extract(data,'$.source.rootId')=?").all(id).map(row=>row.id);const result=await backgroundMutation('disconnectFolder',{id,dbFile:aiService.dbFile});for(const itemId of ids){aiService.autoQueue.delete(itemId);analysisQueue.pending.delete(library.root+':'+itemId);}library.clearMetadataHistory();notifyChanged('linked-folder');return result;});
   handle('analysisStatus',()=>({...analysisQueue.status(),workers:backgroundPool.stats()}));
   handle('pauseAnalysis',paused=>analysisQueue.pause(paused));
   handle('updateSelection',async(ids,patch,options)=>{if(ids.length<=1000)return library.updateSelection(ids,patch,options);const result=await backgroundMutation('updateSelection',{ids,patch,options});return {changedCount:result.changedCount};});
@@ -207,6 +213,7 @@ function registerIPC() {
   handle('restoreItems', ids => ids.length<=1000?library.restoreItems(ids):backgroundMutation('bulkTrash',{ids,trashed:false}));
   handle('permanentlyDelete',async ids=>{
     aiService.guard();
+    await linkedController.idle();
     const result=await backgroundMutation('permanentlyDelete',{ids,dbFile:aiService.dbFile});
     for(const id of ids){aiService.autoQueue.delete(id);analysisQueue.pending.delete(library.root+':'+id);}
     let cacheWarning;for(const identity of result.cacheIdentities)try{await thumbnailCache.remove(identity);await imagePreviewCache.remove(identity);}catch{cacheWarning='일부 썸네일 캐시를 정리하지 못했습니다. 자료와 벡터의 영구 삭제는 완료됐습니다.';}
@@ -253,7 +260,8 @@ function registerIPC() {
   handle('info', () => ({ root: library.root, version: app.getVersion(), testMode, searchIndex:library.getSearchIndexInfo(),thumbnails:thumbnailCache.stats(),storage:library.getStorageInfo(),background:backgroundPool.stats() }));
   handle('listBackups', () => backupManager.list());
   handle('createBackup', () => backupManager.create(library));
-  handle('restoreBackup', id => {
+  handle('restoreBackup', async id => {
+    await linkedController.idle();
     if(captureQueue?.active||aiService?.busy()||analysisQueue.running.size||backgroundPool.stats().active)throw new Error('진행 중인 분석·가져오기 작업이 끝난 뒤 복구해 주세요.');
     const restored=backupManager.restore(id),relative=path.relative(dataRoot,restored.root).replace(/\\/g,'/');
     const settings=path.join(dataRoot,'library-location.json'),temporary=path.join(dataRoot,'library-location-'+crypto.randomUUID()+'.tmp');assertOrdinaryPath(settings);
@@ -269,10 +277,10 @@ function registerIPC() {
     return result.canceled ? { added: [], duplicates: [], skipped: [] } : importAndAnalyze(result.filePaths);
   });
   handle('importFolder',async()=>{
-    const selection=await dialog.showOpenDialog(win,{title:'폴더 가져오기 — 원본과 폴더 구조는 유지됩니다',defaultPath:path.join(projectRoot,'samples'),properties:['openDirectory']});
+    const selection=await dialog.showOpenDialog(win,{title:'폴더 연결 — 파일 복사 없이 추가·수정 자동 반영',defaultPath:path.join(projectRoot,'samples'),properties:['openDirectory']});
     if(selection.canceled)return {added:[],duplicates:[],skipped:[],folders:[]};
-    try{return await analyzeImported(await backgroundPool.run('importFolder',{root:library.root,source:selection.filePaths[0]},5));}
-    catch(error){if(!error.partialResult)throw error;const result=error.partialResult;result.skipped.push({path:selection.filePaths[0],reason:error.message});return analyzeImported(result);}
+    assertLinkedSelection(selection.filePaths[0]);
+    return linkedController.operation('connectFolder',{source:selection.filePaths[0]});
   });
   handle('importDropped', paths => {
     if (!Array.isArray(paths) || paths.length > 1000 || paths.some(value => typeof value !== 'string')) throw new Error('Invalid import selection');
@@ -298,6 +306,7 @@ function createWindow() {
   win.webContents.on('will-navigate', (event, url) => { if (!url.startsWith('app-ui://nest/')) event.preventDefault(); });
   win.loadURL('app-ui://nest/index.html');
 }
+function assertLinkedSelection(source){const {inside}=require('./linked-paths.cjs');if(inside(source,dataRoot)||inside(dataRoot,source))throw Error('앱 데이터 폴더와 겹치는 폴더는 연결할 수 없습니다.');}
 app.whenReady().then(async () => {
   let libraryRoot=path.join(dataRoot,'library');const location=path.join(dataRoot,'library-location.json');assertOrdinaryPath(location);
   if(fs.existsSync(location)){const saved=JSON.parse(fs.readFileSync(location,'utf8'));if(saved.application!=='nest-library-location'||!/^restored-libraries\/[a-f0-9-]{36}$/.test(saved.relative))throw new Error('Invalid library selection');libraryRoot=path.join(dataRoot,saved.relative);}
@@ -316,6 +325,11 @@ app.whenReady().then(async () => {
   let deletionRecoveryError;
   try{aiService.guard();const recovered=await backgroundPool.run('permanentlyDelete',{root:library.root,dbFile:aiService.dbFile,recover:true},20);library.refresh();for(const identity of recovered.cacheIdentities){await thumbnailCache.remove(identity);await imagePreviewCache.remove(identity);}}catch(error){deletionRecoveryError=error.message;}
   analysisQueue=new AnalysisQueue(()=>library,backgroundPool,{onChanged:scheduleAnalysisChanged,onAnalyzed:(item,target)=>aiService.imported({added:[item]},target)});
+  linkedController=new LinkedController(()=>library,backgroundPool,{blocked:()=>bulkMutationBusy,onChanged:notifyChanged,onResult:(result,target)=>{
+    const items=[...result.added,...result.updated].filter(item=>!item.trashedAt&&!item.source?.missing);
+    analysisQueue.enqueue(items.filter(item=>item.analysisStatus==='pending'),target);
+    aiService.imported({added:items.filter(item=>item.analysisStatus!=='pending')},target);
+  }});
   captureQueue=new CaptureQueue(dataRoot,()=>library,captureService,{onSaved:async result=>{await analyzeImported(result);notifyChanged();},processing:()=>({autoTag:aiService.config.autoTag,autoIndex:aiService.config.autoIndex,job:aiService.job?{action:aiService.job.action,total:aiService.job.total,done:aiService.job.completed,failed:aiService.job.failed}:null})});
   localAPI=new LocalAPI(dataRoot,()=>library,captureService,async result=>{await analyzeImported(result);notifyChanged();},captureQueue);
   if(localAPI.enabled)try{await localAPI.start(testMode?0:undefined);}catch(error){apiError=String(error.message);}
@@ -333,4 +347,6 @@ app.whenReady().then(async () => {
   analysisQueue.resumePending();
 }).catch(error => { fs.writeFileSync(path.join(dataRoot, 'startup-error.log'), error.stack || String(error)); app.quit(); });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => {clearTimeout(analysisNotifyTimer);aiSetup?.close();captureQueue?.close();analysisQueue?.close();backgroundPool?.close().catch(()=>{});aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});
+let linkedQuitReady=false;
+app.on('before-quit',event=>{if(!linkedQuitReady&&linkedController?.active){event.preventDefault();linkedController.close();linkedController.idle().catch(()=>{}).finally(()=>{linkedQuitReady=true;app.quit();});}});
+app.on('will-quit', () => {clearTimeout(analysisNotifyTimer);linkedController?.close();aiSetup?.close();captureQueue?.close();analysisQueue?.close();backgroundPool?.close().catch(()=>{});aiService?.close();localAPI?.stop(true).catch(()=>{});library?.close();});

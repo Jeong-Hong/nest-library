@@ -177,6 +177,7 @@ class BackupManager {
     validator._validateState(state);
     const records = new Map();
     for (const item of state.items) {
+      if (item.source) continue;
       assetName(item.fileName);
       const prior = records.get(item.fileName);
       if (prior && (prior.sha256 !== item.sha256 || prior.size !== item.size)) throw new Error('Conflicting library records reference the same asset.');
@@ -301,6 +302,7 @@ class BackupManager {
       writeNew(path.join(stage, 'library.json'), restoredState);
       this._validateLibrary(restoredState, stage, path.join(stage, 'files'));
       for (const item of restoredState.items) {
+        if (item.source) continue;
         const actual = fileDigest(path.join(stage, 'files', item.fileName));
         if (actual.size !== item.size || actual.sha256 !== item.sha256) throw new Error('Restored asset verification failed.');
       }
@@ -308,11 +310,14 @@ class BackupManager {
       if (identity(ordinary(backupRoot, 'directory')) !== backupIdentity) throw new Error('Backup directory identity changed during restore.');
       this._inspect(backupRoot, id); this._assertStorage();
       const stageManifest = path.join(stage, 'library.json'), replacement = path.join(stage, `.manifest-${crypto.randomUUID()}.part`);
-      restoredState.root = normalized(root); writeNew(replacement, restoredState); fs.renameSync(replacement, stageManifest);
+      restoredState.root = normalized(root);
+      for(const linked of restoredState.linkedFolders||[])Object.assign(linked,{enabled:false,status:'paused',error:'백업 복구 후 원본 폴더를 다시 연결해 주세요.'});
+      for(const item of restoredState.items)if(item.source)item.source.metadata={...item.source.metadata,state:'conflict',error:'복구한 앱 정보입니다. 원본에 다시 저장하기 전에 확인해 주세요.'};
+      writeNew(replacement, restoredState); fs.renameSync(replacement, stageManifest);
       if (fs.existsSync(root)) throw new Error('Restore destination already exists.');
       fs.renameSync(stage, root); published = true;
       const restored = new Library(root);
-      for (const item of restored.state.items) restored.resolveItemFile(item.id);
+      for (const item of restored.state.items) if(!item.source)restored.resolveItemFile(item.id);
       return restored;
     } catch (error) { this._cleanup(published ? root : stage, stageIdentity, this.restoredLibraries); throw error; }
   }

@@ -160,7 +160,9 @@ function renderNavigation(){
       if(visited.has(folder.id))return;visited.add(folder.id);
       const children=folders.some(f=>f.parentId===folder.id);
       const amount=state.snapshot.folderCounts?.[folder.id]||0;
-      const row=navRow(folder.name,'folder',amount,state.folderId===folder.id,()=>navigate({folderId:folder.id}));row.classList.add('folder-row');row.style.paddingLeft=10+depth*20+'px';row.dataset.folderId=folder.id;row.title=folder.name;
+      const linked=(state.snapshot.linkedFolders||[]).find(root=>root.id===folder.linkedRootId);
+      const label=folder.name+(linked&&folder.id===linked.folderId?' · '+({ready:'연결됨',scanning:'확인 중',offline:'연결 끊김',error:'확인 필요',paused:'중지됨'}[linked.status]||'연결됨'):'');
+      const row=navRow(label,linked?'link':'folder',amount,state.folderId===folder.id,()=>navigate({folderId:folder.id}));row.classList.add('folder-row');row.style.paddingLeft=10+depth*20+'px';row.dataset.folderId=folder.id;row.title=linked?linked.path:folder.name;
       const toggle=el('span','folder-toggle'+(children?'':' no-children')+(state.collapsed.has(folder.id)?' collapsed':''));toggle.append(icon('chevron-down'));toggle.addEventListener('click',e=>{e.stopPropagation();if(!children)return;state.collapsed.has(folder.id)?state.collapsed.delete(folder.id):state.collapsed.add(folder.id);renderNavigation();});row.prepend(toggle);row.addEventListener('contextmenu',event=>openFolderContext(event,folder));folderNodes.push(row);
       if(!state.collapsed.has(folder.id))walk(folder.id,depth+1);
     });
@@ -258,6 +260,16 @@ function renderInspector(){
   else{
     const preview=thumbnail(item,'inspector-preview');preview.append(el('span','preview-hint','Space · 미리보기'));preview.addEventListener('click',()=>openPreview(item.id));container.append(preview);
     const caption=el('div','inspector-caption');caption.append(el('span','',extension(item)+' · '+(kindNames[item.kind]||'파일')),el('span','',bytes(item.size)));container.append(caption);
+    if(item.source){
+      const source=el('div','linked-source-info');source.id='linked-source-info';
+      const root=(state.snapshot.linkedFolders||[]).find(root=>root.id===item.source.rootId),status=item.source.metadata||{};
+      source.append(el('strong','','연결된 원본'),el('small','',item.source.relativePath));
+      const message=item.source.missing?'원본 파일 없음':root?.status==='offline'?'원본 폴더 연결 끊김':({saved:'태그·별점·메모를 원본에 저장함',pending:'원본 메타데이터 저장 대기',unsupported:'이 형식은 앱에만 정보를 저장합니다',error:'원본 저장 실패 · 앱 정보는 보존됨',conflict:'원본과 앱 정보 확인 필요'}[status.state]||'원본 메타데이터 확인 중');
+      const display=el('span','',message);display.id='file-metadata-status';source.append(display);
+      if(status.error)source.append(el('small','metadata-error',status.error));
+      if(['error','conflict'].includes(status.state)&&!item.source.missing){const retry=button('현재 앱 정보를 원본에 다시 저장',null,'quiet-button',()=>showForm('원본 메타데이터 다시 저장',[el('p','','현재 앱의 태그·별점·메모로 원본의 해당 항목을 갱신합니다. 외부에서 바꾼 해당 항목은 앱 정보로 바뀝니다.')],async()=>{await api.retryFileMetadata([item.id]);await refresh();},'원본에 저장'));retry.id='retry-file-metadata';source.append(retry);}
+      container.append(source);
+    }
     const name=field('파일 이름','field-name','text',item.name);name.input.addEventListener('input',()=>markDirty('name'));container.append(name.group);
   }
   if(state.selected.size>items.length)container.append(el('p','batch-note','정보 표시는 선택한 자료 중 최대 1,000개를 요약합니다. 저장한 변경사항은 선택한 모든 자료에 적용됩니다.'));
@@ -314,6 +326,7 @@ async function importFiles(files){
 
 let collectionBusy=false,backgroundRefreshTimer,unsubscribeChanged=null,unsubscribeCommand=null;
 async function reportCollection(result,label='자료'){
+  if(result?.connected){toast('원본 폴더를 연결했습니다. 파일을 복사하지 않고 자동으로 확인합니다.','success',6500);await refresh({preserveInspector:true});return;}
   if(!result)return;const added=count(result.added),duplicates=count(result.duplicates),skipped=count(result.skipped),folders=count(result.folders),messages=[];
   if(added)messages.push(label+' '+added+'개를 가져왔습니다');if(folders)messages.push('폴더 '+folders+'개 생성');if(duplicates)messages.push('동일한 파일 '+duplicates+'개 제외');if(skipped)messages.push('건너뜀 '+skipped+'개');
   if(messages.length)toast(messages.join(' · '),added?'success':'',6500);else toast('가져올 수 있는 자료가 없습니다.');
@@ -339,7 +352,7 @@ async function pasteClipboard(){
   if(collectionBusy||state.loading)return;collectionBusy=true;const trigger=$('paste-button');trigger.disabled=true;loading(true,'클립보드 자료를 가져오는 중');
   try{await reportCollection(await api.pasteClipboard(),'클립보드 자료');}catch(error){fail(error);}finally{collectionBusy=false;trigger.disabled=false;loading(false);}
 }
-async function importFolder(){if(collectionBusy||state.loading)return;collectionBusy=true;loading(true,'폴더 계층과 파일을 독립 라이브러리에 복사하는 중');try{await reportCollection(await api.importFolder(),'폴더 자료');}catch(error){fail(error);}finally{collectionBusy=false;loading(false);}}
+async function importFolder(){if(collectionBusy||state.loading)return;collectionBusy=true;loading(true,'원본 폴더를 연결하는 중');try{await reportCollection(await api.importFolder(),'폴더 자료');}catch(error){fail(error);}finally{collectionBusy=false;loading(false);}}
 function onLibraryChanged(event){
   clearTimeout(backgroundRefreshTimer);backgroundRefreshTimer=setTimeout(async()=>{
     await refresh({preserveInspector:true});const reason=event?.reason;
@@ -432,7 +445,7 @@ async function permanentDeleteDialog(empty=false){
   if(state.section!=='trash')return;
   const ids=empty?await api.queryIds({trash:true}):[...state.selected];
   if(!ids.length)return;
-  const explanation=el('p','','휴지통의 '+ids.length.toLocaleString('ko-KR')+'개 자료와 저장된 AI 검색 데이터를 영구 삭제합니다. 복원하거나 실행 취소할 수 없습니다. 가져오기 전 원본과 기존 백업은 유지됩니다.');explanation.id='permanent-delete-explanation';
+  const explanation=el('p','','휴지통의 '+ids.length.toLocaleString('ko-KR')+'개 자료와 저장된 AI 검색 데이터를 영구 삭제합니다. 복원하거나 실행 취소할 수 없습니다. 연결된 원본 파일과 기존 백업은 유지됩니다. 연결 항목은 앱 목록에서 제거되며 자동으로 다시 추가되지 않습니다.');explanation.id='permanent-delete-explanation';
   showForm(empty?'휴지통 비우기':'선택 항목 영구 삭제',[explanation],async()=>{
     closePreview(true);const result=await api.permanentlyDelete(ids);
     state.selected.clear();state.dirty.clear();state.itemMap.clear();state.resultIndex.clear();state.items=[];state.snapshot.items=[];state.pageStart=0;state.focusId=null;state.anchor=null;
@@ -445,6 +458,7 @@ function positionContext(event){const menu=$('context-menu');menu.classList.remo
 function openFolderContext(event,folder){
   event.preventDefault();event.stopPropagation();const menu=$('context-menu');menu.replaceChildren();const title=el('div','menu-title',folder.name);menu.append(title);
   function entry(id,label,iconName,handler,className=''){const node=button(label,iconName,className,()=>{closeContext();handler();});node.id=id;node.dataset.folderAction=id.replace('folder-context-','');menu.append(node);return node;}
+  if(folder.linkedRootId){entry('folder-context-linked','원본 폴더 연결 관리','link',()=>action(()=>linkedFoldersDialog()));entry('folder-context-autotags','자동 태그 편집','tag',()=>editFolderDialog(folder,'folder-edit-autotags'));positionContext(event);return;}
   entry('folder-context-rename','이름 바꾸기','folder',()=>editFolderDialog(folder,'folder-edit-name'));
   entry('folder-context-move','상위 폴더 바꾸기','layers',()=>editFolderDialog(folder,'folder-edit-parent'));
   entry('folder-context-autotags','자동 태그 편집','tag',()=>editFolderDialog(folder,'folder-edit-autotags'));
@@ -575,6 +589,7 @@ function editFolderDialog(folder,focusId='folder-edit-name'){
   showForm('폴더 설정',[name.group,parent,tags.group],async()=>{await api.updateFolder(folder.id,{name:name.input.value.trim(),parentId:select.value||null,autoTags:parseTags(tags.input.value)});await refresh();toast('폴더 설정을 저장했습니다.','success');},'저장');setTimeout(()=>$(focusId)?.focus(),40);
 }
 function deleteFolderDialog(folder){
+  if(folder.linkedRootId){linkedFoldersDialog();return;}
   const ids=descendantFolderIds(folder.id),affected=state.snapshot.folderCounts?.[folder.id]||0;
   const explanation=el('p','','“'+folder.name+'”과 하위 폴더 '+(ids.size-1)+'개의 분류를 삭제합니다. 파일은 라이브러리에 그대로 남으며 휴지통으로 옮겨지거나 영구 삭제되지 않습니다.');explanation.id='folder-delete-explanation';const summary=el('div','management-summary','폴더 '+ids.size+'개 · 분류가 바뀌는 파일 '+affected+'개');
   showForm('폴더 분류 삭제',[explanation,summary],async()=>{await api.deleteFolder(folder.id);if(ids.has(state.folderId)){state.folderId=null;state.section='all';}ids.forEach(id=>state.collapsed.delete(id));state.advanced.includeFolders=state.advanced.includeFolders.filter(id=>!ids.has(id));state.advanced.excludeFolders=state.advanced.excludeFolders.filter(id=>!ids.has(id));await refresh();toast('폴더 분류를 삭제했습니다. 파일은 보존되었습니다.','success');},'분류 삭제');$('dialog-submit').dataset.folderAction='confirm-delete';
@@ -664,13 +679,26 @@ function smartDialog(existing=null){
     const patch={name:name.input.value.trim(),rules,parentId:parentSelect.value||null};const folder=existing?await api.updateSmartFolder(existing.id,patch):await api.createSmartFolder(patch);await refresh();if(folder?.id)navigate({smartFolderId:folder.id});toast('스마트 폴더를 '+(existing?'저장':'생성')+'했습니다.','success');
   },existing?'저장':'만들기');$('form-dialog').classList.add('smart-builder-dialog');
 }
-async function showInfo(){try{const info=await api.info();const path=el('div','path-display',info.root||'');showForm('독립 라이브러리',[el('p','','가져온 파일은 이 라이브러리에 복사됩니다. 원본 Eagle 설치와 기존 라이브러리를 연결하지 않습니다.'),path,el('p','','Nest Library '+(info.version||'')+' · '+state.snapshot.itemCount+'개 파일')],async()=>{},'확인');}catch(error){fail(error);}}
+async function showInfo(){try{const info=await api.info();const path=el('div','path-display',info.root||'');showForm('독립 라이브러리',[el('p','','폴더 연결은 원본을 복사하지 않고 자동 반영합니다. 파일 가져오기·웹 수집은 앱에 저장합니다. 연결된 이미지의 태그·별점·메모는 지원하는 원본에 기록합니다.'),path,el('p','','Nest Library '+(info.version||'')+' · '+state.snapshot.itemCount+'개 파일')],async()=>{},'확인');}catch(error){fail(error);}}
 let backupBusy=false;
 function enableBackupActions(){document.querySelectorAll('#backup-list [data-backup-restore]').forEach(button=>button.disabled=backupBusy||button.closest('.backup-row').classList.contains('invalid'));}
 function libraryToolsDialog(){
+  const linked=button('원본 폴더 연결 관리','link','quiet-button',()=>linkedFoldersDialog());linked.id='linked-folders-button';
   const theme=el('label','field-group');theme.append(el('span','','화면 테마'));const select=document.createElement('select');select.id='theme-select';select.append(new Option('다크','dark'),new Option('라이트','light'));select.value=state.theme;select.addEventListener('change',()=>setTheme(select.value));theme.append(select);
-  const section=el('section','backup-section');const heading=el('div','management-heading');heading.append(el('strong','','독립 라이브러리 백업'));const create=button('백업 만들기','plus','primary',async()=>{if(backupBusy)return;backupBusy=true;enableBackupActions();create.disabled=true;create.textContent='백업을 만드는 중…';try{const summary=await api.createBackup();toast((summary.itemCount||0)+'개 자료의 백업을 만들었습니다.','success');await populateBackups(list);}catch(error){fail(error);}finally{backupBusy=false;enableBackupActions();if(create.isConnected){create.disabled=false;create.textContent='백업 만들기';}}});create.id='create-backup-button';create.disabled=backupBusy;heading.append(create);const list=el('div','backup-list');list.id='backup-list';section.append(heading,el('p','','파일과 메타데이터를 함께 보관하고 무결성을 확인합니다. 복구할 때는 현재 라이브러리를 보존한 채 별도의 새 라이브러리를 활성화합니다.'),list);
-  showForm('라이브러리 관리',[theme,section],async()=>{},'닫기');$('form-dialog').classList.add('library-tools-dialog');populateBackups(list);
+  const section=el('section','backup-section');const heading=el('div','management-heading');heading.append(el('strong','','독립 라이브러리 백업'));const create=button('백업 만들기','plus','primary',async()=>{if(backupBusy)return;backupBusy=true;enableBackupActions();create.disabled=true;create.textContent='백업을 만드는 중…';try{const summary=await api.createBackup();toast((summary.itemCount||0)+'개 자료의 백업을 만들었습니다.','success');await populateBackups(list);}catch(error){fail(error);}finally{backupBusy=false;enableBackupActions();if(create.isConnected){create.disabled=false;create.textContent='백업 만들기';}}});create.id='create-backup-button';create.disabled=backupBusy;heading.append(create);const list=el('div','backup-list');list.id='backup-list';section.append(heading,el('p','','앱에 저장한 파일과 관리 정보를 백업합니다. 연결된 원본 사진은 포함되지 않으므로 원본 폴더를 별도로 백업해 주세요. 복구한 폴더 연결은 확인 후 다시 활성화합니다.'),list);
+  showForm('라이브러리 관리',[theme,linked,section],async()=>{},'닫기');$('form-dialog').classList.add('library-tools-dialog');populateBackups(list);
+}
+async function linkedFoldersDialog(){
+  const status=await api.linkedFolderStatus(),list=el('div','linked-folders-list');list.id='linked-folders-list';
+  for(const root of status.roots){const row=el('div','linked-folder-entry');row.dataset.linkedRootId=root.id;
+    row.append(el('strong','',root.path),el('span','',({ready:'연결됨 · 자동 확인',scanning:'파일 확인 중',offline:'연결 끊김',error:'폴더 확인 필요',paused:'연결 중지'}[root.status]||root.status)));
+    if(root.error)row.append(el('small','metadata-error',root.error));
+    const actions=el('div','linked-folder-actions');const relink=button('폴더 다시 연결',null,'quiet-button',async()=>{await api.relinkFolder(root.id);await refresh();await linkedFoldersDialog();});relink.dataset.linkedAction='relink';
+    const remove=button('연결 해제',null,'quiet-button',()=>showForm('원본 폴더 연결 해제',[el('p','','이 폴더의 앱 목록·태그·저장된 임베딩을 제거합니다. 원본 파일과 원본에 기록된 메타데이터는 유지합니다.')],async()=>{await api.disconnectFolder(root.id);state.selected.clear();state.folderId=null;await refresh();},'연결 해제'));remove.dataset.linkedAction='disconnect';actions.append(relink,remove);row.append(actions);list.append(row);
+  }
+  if(!status.roots.length)list.append(el('p','','연결된 원본 폴더가 없습니다. 왼쪽의 폴더 연결로 추가하세요.'));
+  const scan=button('지금 다시 확인',null,'quiet-button',async()=>{scan.disabled=true;try{await api.scanLinkedFolders();await refresh({preserveInspector:true});await linkedFoldersDialog();}finally{scan.disabled=false;}});scan.id='scan-linked-folders';
+  showForm('원본 폴더 연결 관리',[el('p','','원본을 복사하지 않고 하위 폴더까지 자동으로 확인합니다. 태그·별점·메모는 지원하는 원본 이미지에 기록합니다.'),list,scan],async()=>{},'닫기');
 }
 async function populateBackups(container){container.replaceChildren(el('div','backup-loading',''));const pending=container.firstElementChild;pending.append(el('span','spinner'),el('span','','백업 무결성을 확인하는 중…'));try{const backups=await api.listBackups();if(!container.isConnected)return;container.replaceChildren();if(!backups.length){container.append(el('p','management-empty','아직 백업이 없습니다. 백업 만들기로 현재 자료를 보관해 보세요.'));return;}for(const backup of backups){const row=el('div','backup-row'+(backup.valid?'':' invalid'));row.dataset.backupId=backup.id;const information=el('div','backup-information');information.append(el('strong','',dateFull(backup.createdAt)),el('small','',(backup.itemCount||0)+'개 자료 · '+(backup.fileCount||0)+'개 파일 · '+bytes(backup.totalBytes||0)));if(!backup.valid)information.append(el('span','backup-error',backup.error||'손상되었거나 무결성을 확인할 수 없는 백업입니다.'));const restore=button(backup.valid?'복구':'손상됨','restore','quiet-button',()=>restoreBackupDialog(backup));restore.dataset.backupRestore='';restore.disabled=!backup.valid||backupBusy;row.append(information,restore);container.append(row);}}catch(error){if(container.isConnected)container.replaceChildren(el('p','backup-error',error.message||'백업 목록을 읽을 수 없습니다.'));}}
 function restoreBackupDialog(backup){const explanation=el('p','','이 백업을 별도의 새 라이브러리로 복구해 활성화합니다. 현재 라이브러리와 원본 파일은 그대로 보존됩니다. 앱을 다시 열어도 복구한 라이브러리를 사용합니다.');explanation.id='backup-restore-explanation';const summary=el('div','management-summary',dateFull(backup.createdAt)+' · '+(backup.itemCount||0)+'개 자료');showForm('백업에서 새 라이브러리 복구',[explanation,summary],async()=>{if(backupBusy)throw new Error('현재 진행 중인 백업 작업이 끝난 뒤 복구해 주세요.');backupBusy=true;clearTimeout(settingTimer);const confirm=formSubmitButton();confirm.textContent='새 라이브러리를 복구하는 중…';try{const result=await api.restoreBackup(backup.id);closePreview(true);state.selected.clear();state.folderId=null;state.smartFolderId=null;state.tag=null;state.section='all';state.search='';state.kind='';state.ext='';state.minRating='';$('search-input').value='';$('filter-kind').value='';$('filter-ext').value='';$('filter-rating').value='';resetAdvanced();state.items=[];state.itemMap.clear();state.resultIndex.clear();state.focusId=null;state.anchor=null;state.pageStart=0;state.snapshot={items:[],folders:[],smartFolders:[],tagGroups:[],settings:{},...await api.catalog()};applyLibrarySettings(state.snapshot.settings);await refresh({snapshot:false,showLoading:true,resetPage:true});const info=await api.info();$('library-path').textContent=info.root||result.root||'';$('library-path').title=$('library-path').textContent;toast((result.itemCount||0)+'개 자료를 별도의 새 라이브러리로 복구했습니다.','success');}finally{backupBusy=false;}},'새 라이브러리로 복구');formSubmitButton().id='confirm-restore-button';}

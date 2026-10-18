@@ -27,6 +27,11 @@ async function inspect(item,file,root){
 
 async function execute(action,value){
  const lib=library(value.root);
+ if(action==='connectFolder')return require('./linked-folders.cjs').connect(lib,value.source);
+ if(action==='syncLinkedFolders'){try{return await require('./linked-folders.cjs').sync(lib,value.options);}finally{await require('./file-metadata.cjs').close();}}
+ if(action==='retryFileMetadata'){try{return await require('./linked-folders.cjs').retryMetadata(lib,value.ids);}finally{await require('./file-metadata.cjs').close();}}
+ if(action==='relinkFolder')return require('./linked-folders.cjs').relink(lib,value.id,value.source);
+ if(action==='disconnectFolder')return require('./linked-folders.cjs').disconnect(lib,value.id,value.dbFile);
  if(action==='permanentlyDelete')return require('./permanent-delete.cjs').permanentlyDelete(lib,value.ids,{dbFile:value.dbFile,recover:value.recover});
  if(action==='vectorSearch'){
   assertSafePath(value.dbFile);const {DatabaseSync}=require('node:sqlite'),{dot}=require('./ai.cjs'),db=new DatabaseSync(value.dbFile,{readOnly:true,allowExtension:false});
