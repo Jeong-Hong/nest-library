@@ -118,6 +118,7 @@ test('bad target schemes, malformed PNG, oversized images, tags, and folder path
   for (const url of ['file:///C:/secret.txt', 'chrome://settings', 'data:text/html,hello', 'javascript:alert(1)', 'https://user:password@example.test/', 'https://example.test/with space']) await assert.rejects(() => client.capture({ mode: 'bookmark', url }));
   assert.throws(() => Core.checkedFolder('../folder')); assert.throws(() => Core.checkedTags(['x'.repeat(129)]));
   assert.throws(() => Core.checkedPNG('data:image/jpeg;base64,/9j/')); assert.throws(() => Core.checkedPNG(PNG + '!'));
+  for (const missing of [undefined, null, '', {}]) assert.throws(() => Core.checkedPNG(missing), error => /이미지 데이터/.test(error.message) && !/20 MiB/.test(error.message));
   const bytes = Buffer.alloc(Core.MAX_IMAGE_BYTES + 1); Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(bytes);
   assert.throws(() => Core.checkedPNG('data:image/png;base64,' + bytes.toString('base64')), /20 MiB/);
   assert.equal(Core.capturePayload({ mode: 'image', url: 'https://example.test', imageData: PNG }).imageData, PNG);
@@ -186,6 +187,50 @@ test('context menus register only web targets and route image and link collectio
   f.state.requests = []; f.state.badges = [];
   f.state.listeners.context({ menuItemId: 'nest-image', srcUrl: 'blob:https://images.test/not-a-download' }, f.state.tab);
   await waitFor(() => f.state.badges.some(badge => badge.text === '!')); assert.equal(f.state.requests.length, 0);
+});
+
+test('image picker falls back to original downloads for page errors and missing or malformed PNG results', async () => {
+  for (const failure of ['cors', 'missing', 'malformed', 'transport']) {
+    const f = mock(), runtime = scriptContext(f), candidates = [{ id: '0', url: 'https://cdn.test/emoticon', title: '210 image', width: 210, height: 210 }];
+    runtime.context.window.__nestCollector = {
+      discover: () => candidates, pickImages: () => ({ started: true }),
+      readCandidate: async () => { if (failure === 'cors') throw new Error('Failed to fetch'); return failure === 'missing' ? null : 'data:image/webp;base64,AAAA'; }
+    };
+    f.chrome.scripting = { executeScript: async options => {
+      if (options.files) return [];
+      // Chrome can resolve a rejected page execution without a usable result.
+      if (failure === 'transport' && options.args[0] === 'readCandidate') return [{ frameId: 0, result: null }];
+      try { return [{ frameId: 0, result: await options.func(...options.args) }]; }
+      catch { return [{ frameId: 0, result: null }]; }
+    } };
+    runtime.run('worker.js');
+    const collected = await f.chrome.runtime.sendMessage({ action: 'collect', mode: 'images', tabId: 7 });
+    await waitFor(() => f.state.storage.nestPreparations?.some(job => job.state === 'selecting' && job.candidates));
+    const selected = await new Promise(resolve => f.state.listeners.message({ action: 'images-picked', jobId: collected.id, ids: ['0'] }, { id: f.chrome.runtime.id, tab: f.state.tab, frameId: 0, url: f.state.tab.url }, resolve));
+    assert.equal(selected.ok, true, failure);
+    const prep = f.state.storage.nestPreparations.find(job => job.id === collected.id);assert.equal(prep.state, 'queued', prep.error);assert.equal(prep.done, 1);
+    const body = JSON.parse(f.state.requests.find(request => request.url.endsWith('/api/capture/jobs') && request.options.method === 'POST').options.body);
+    assert.equal(body.mode, 'download');assert.equal(body.url, candidates[0].url);assert.equal(body.sourcePageUrl, f.state.tab.url);assert.equal(body.sourceImageUrl, candidates[0].url);assert.equal(body.imageData, undefined);
+  }
+});
+
+test('context image collection falls back when page PNG data is missing', async () => {
+  const f = mock(), runtime = scriptContext(f);runtime.context.window.__nestCollector = { readImage: async () => undefined };
+  f.chrome.scripting = { executeScript: async options => options.files ? [] : [{ frameId: 0, result: await options.func(...options.args) }] };
+  runtime.run('worker.js');f.state.listeners.context({ menuItemId: 'nest-image', srcUrl: 'https://cdn.test/emoticon' }, f.state.tab);
+  await waitFor(() => f.state.badges.some(badge => badge.text === 'OK'));
+  const body = JSON.parse(f.state.requests.find(request => request.url.endsWith('/api/capture/jobs') && request.options.method === 'POST').options.body);
+  assert.equal(body.mode, 'download');assert.equal(body.url, 'https://cdn.test/emoticon');
+});
+
+test('inline image failures show the page error without enqueueing an invalid image', async () => {
+  const f = mock(), runtime = scriptContext(f), candidates = [{ id: '0', url: null, title: 'inline' }];
+  runtime.context.window.__nestCollector = { discover: () => candidates, pickImages: () => ({}), readCandidate: async () => { throw new Error('Inline image decode failed'); } };
+  f.chrome.scripting = { executeScript: async options => options.files ? [] : [{ frameId: 0, result: await options.func(...options.args) }] };
+  runtime.run('worker.js');const collected = await f.chrome.runtime.sendMessage({ action: 'collect', mode: 'images', tabId: 7 });
+  await waitFor(() => f.state.storage.nestPreparations?.some(job => job.state === 'selecting' && job.candidates));
+  await new Promise(resolve => f.state.listeners.message({ action: 'images-picked', jobId: collected.id, ids: ['0'] }, { id: f.chrome.runtime.id, tab: f.state.tab, frameId: 0, url: f.state.tab.url }, resolve));
+  const prep = f.state.storage.nestPreparations.find(job => job.id === collected.id);assert.equal(prep.state, 'failed');assert.equal(prep.error, 'Inline image decode failed');assert.equal(f.state.requests.length, 0);
 });
 
 test('options save validates locally, checks unsaved credentials, and removes local connection data', async () => {

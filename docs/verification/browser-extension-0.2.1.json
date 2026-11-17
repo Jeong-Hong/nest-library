@@ -1,0 +1,53 @@
+{
+  "extensionVersion": "0.2.1",
+  "appVersion": "0.9.0",
+  "passed": true,
+  "verifiedAt": "2026-11-17T09:49:17.325Z",
+  "personalProfilesUsed": false,
+  "userLibrariesUsed": false,
+  "browsers": [
+    {
+      "browser": "Edge",
+      "checks": [
+        "real extension action grants activeTab and native capture produces PNG",
+        "actual popup button stores bookmark, tags and folder through authenticated queue",
+        "actual popup current-screen button saves browser pixels",
+        "logged-in full-page pixels include footer and lazy image, restoring scroll and fixed header",
+        "real page drag crops only the selected region",
+        "actual image picker saves authenticated, public and inline images with page provenance",
+        "popup shows a failed download and retry completes the same durable job",
+        "popup cancels a running download without creating a library item",
+        "image picker saves extensionless 210x210 WebP across origins without CORS, preserving original bytes and provenance",
+        "cross-origin HTTP failure reports actual error while the next selected image still saves"
+      ],
+      "passed": true,
+      "version": "157.0.4341.60",
+      "profileRemoved": true
+    },
+    {
+      "browser": "Chrome",
+      "checks": [
+        "real extension action grants activeTab and native capture produces PNG",
+        "actual popup button stores bookmark, tags and folder through authenticated queue",
+        "actual popup current-screen button saves browser pixels",
+        "logged-in full-page pixels include footer and lazy image, restoring scroll and fixed header",
+        "real page drag crops only the selected region",
+        "actual image picker saves authenticated, public and inline images with page provenance",
+        "popup shows a failed download and retry completes the same durable job",
+        "popup cancels a running download without creating a library item",
+        "image picker saves extensionless 210x210 WebP across origins without CORS, preserving original bytes and provenance",
+        "cross-origin HTTP failure reports actual error while the next selected image still saves"
+      ],
+      "passed": true,
+      "version": "157.0.8103.52",
+      "profileRemoved": true
+    }
+  ],
+  "unit": {
+    "command": "node --test test/browser-extension.test.cjs test/capture.test.cjs test/capture-queue.test.cjs",
+    "passed": 24,
+    "failed": 0
+  },
+  "reproduction": "Before the fix, selecting the own cross-origin images produced the Korean 20 MiB PNG error; after the fix the same picker saved the original 210x210 WebP.",
+  "externalSiteEndToEndVerified": false
+}

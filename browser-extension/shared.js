@@ -50,11 +50,12 @@
   }
 
   function checkedPNG(value) {
-    if (typeof value !== 'string' || value.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 22) throw new Error('현재 화면 PNG는 20 MiB까지 저장할 수 있어요.');
+    if (typeof value !== 'string' || !value) throw new Error('이미지 데이터를 받지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.');
+    if (value.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 22) throw new Error('PNG 이미지는 20 MiB까지 저장할 수 있어요.');
     const match = value.match(/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/);
     if (!match || match[1].length % 4 !== 0 || !match[1].startsWith('iVBORw0KGgo')) throw new Error('올바른 PNG 화면 데이터가 필요해요.');
     const base64 = match[1], bytes = base64.length / 4 * 3 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
-    if (bytes > MAX_IMAGE_BYTES) throw new Error('현재 화면 PNG는 20 MiB까지 저장할 수 있어요.');
+    if (bytes > MAX_IMAGE_BYTES) throw new Error('PNG 이미지는 20 MiB까지 저장할 수 있어요.');
     return value;
   }
 
