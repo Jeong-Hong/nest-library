@@ -45,12 +45,13 @@ async function main(){
  await check('pasted video URL downloads in the queue and plays from the library',async()=>{
   await page.locator('#capture-button').click();
   await page.locator('#capture-mode').selectOption('video');
+  assert.equal(await page.locator('#dialog-submit').textContent(),'영상 다운로드');
   await page.locator('#capture-url').fill(url+'/video');
   await page.locator('#capture-title').fill('Own captured video');
   await page.locator('#capture-tags').fill('video-fixture');
   await page.locator('#dialog-submit').click();
   await page.locator('#form-dialog').waitFor({state:'hidden'});
-  await page.locator('#capture-queue-button').click();
+  await page.locator('#capture-queue-dialog').waitFor({state:'visible'});
   const videoJob=page.locator('.capture-job').filter({hasText:'Own captured video'});
   await videoJob.getByText('저장 완료',{exact:false}).waitFor();
   await page.locator('#capture-queue-dialog').getByRole('button',{name:'닫기'}).click();
@@ -64,6 +65,43 @@ async function main(){
   assert.equal(await video.evaluate(element=>element.videoWidth),32);
   assert.equal(await video.evaluate(element=>element.duration),1);
   await page.locator('#preview-close').click();
+ });
+ await check('a webpage submitted as video shows its failure in the automatically opened queue',async()=>{
+  await page.locator('#capture-button').click();
+  await page.locator('#capture-mode').selectOption('video');
+  await page.locator('#capture-url').fill(url+'/webpage');
+  await page.locator('#capture-title').fill('Own webpage as video');
+  await page.locator('#dialog-submit').click();
+  const job=page.locator('.capture-job').filter({hasText:'Own webpage as video'});
+  await job.getByText('웹 페이지가 열렸습니다.',{exact:false}).waitFor();
+  await page.locator('#capture-queue-dialog').getByRole('button',{name:'닫기'}).click();
+ });
+ await check('public X address lookup displays and copies the MP4 URL without queueing a download',async()=>{
+  const post='https://x.com/test/status/1234567890123456789/video/1';
+  const expected='https://video.twimg.com/example/clip.mp4';
+  await app.evaluate(({clipboard},mp4)=>{
+   const original=globalThis.fetch;
+   globalThis.fetch=(input,options)=>{
+    const address=new URL(input);
+    if(address.hostname!=='cdn.syndication.twimg.com')return original(input,options);
+    return Promise.resolve(Response.json({__typename:'Tweet',id_str:address.searchParams.get('id'),mediaDetails:[{type:'video',video_info:{variants:[{url:mp4,content_type:'video/mp4'}]}}]}));
+   };
+   clipboard.writeText=async text=>{globalThis.copiedVideoAddress=text;};
+  },expected);
+  const before=await page.evaluate(async()=>(await library.captureJobs()).jobs.length);
+  await page.locator('#capture-button').click();
+  await page.locator('#capture-mode').selectOption('video');
+  await page.locator('#capture-url').fill(post);
+  await page.locator('#find-video-address').click();
+  await waitFor(page,value=>document.querySelector('#capture-video-address')?.value===value,expected);
+  assert.equal(await page.locator('#capture-video-address').inputValue(),expected);
+  await page.locator('#copy-video-address').click();
+  await page.getByText('주소를 복사했습니다.',{exact:true}).waitFor();
+  assert.equal(await app.evaluate(()=>globalThis.copiedVideoAddress),expected);
+  assert.equal(await page.evaluate(async()=>(await library.captureJobs()).jobs.length),before);
+  await page.locator('#capture-url').fill(url+'/video');
+  await page.locator('#capture-video-address').waitFor({state:'hidden'});
+  await page.locator('#dialog-cancel').click();
  });
  assert.deepEqual(errors,[]);
 }

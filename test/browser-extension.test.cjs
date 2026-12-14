@@ -201,6 +201,22 @@ test('video collection tells users with an older app that they need to update', 
   f.state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({ application: 'Nest Library', version: 1 }) });
   await assert.rejects(() => client.enqueue({ mode: 'video', url: 'https://cdn.test/clip' }), /0\.10\.0/);
   assert.equal(f.state.requests.length, 1);
+  f.state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({ application: 'Nest Library', version: 1, videoCapture: true }) });
+  await assert.rejects(() => client.enqueue({ mode: 'video', url: 'https://x.com/user/status/12345/video/1' }), /0\.10\.1/);
+  assert.equal(f.state.requests.length, 2);
+});
+
+test('the video picker offers the current X permalink even when the player has a blob source', () => {
+  const f = mock();
+  const runtime = scriptContext(f, {querySelectorAll: selector => selector==='video' ? [{
+    title: '', poster: '', getAttribute: name => name==='src' ? 'blob:https://x.com/41' : null,
+    currentSrc: 'blob:https://x.com/41', querySelectorAll: () => []
+  }] : []});
+  runtime.context.location = new URL('https://x.com/user/status/12345/video/1');
+  runtime.run('page-tools.js');
+  const candidates = copy(runtime.context.window.__nestCollector.discoverVideos());
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].url, 'https://x.com/user/status/12345/video/1');
 });
 
 test('image picker falls back to original downloads for page errors and missing or malformed PNG results', async () => {

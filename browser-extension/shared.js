@@ -137,10 +137,18 @@
       await status(connection);
       return resultMessage(await request('/api/capture', payload, connection));
     }
-    async function requireVideoCapture(connection) {
-      if ((await status(connection)).videoCapture !== true) throw new Error('영상 수집을 사용하려면 Nest Library 앱을 0.10.0 이상으로 업데이트하세요.');
+    async function requireVideoCapture(connection, url) {
+      const capabilities = await status(connection);
+      if (capabilities.videoCapture !== true) throw new Error('영상 수집을 사용하려면 Nest Library 앱을 0.10.0 이상으로 업데이트하세요.');
+      if (url) {
+        const target = new URL(url);
+        const xHost = /^(?:www\.)?(?:x\.com|twitter\.com)$|^mobile\.twitter\.com$/i;
+        if (xHost.test(target.hostname) && /\/status\/\d/.test(target.pathname) && capabilities.xVideoCapture !== true) {
+          throw new Error('X 게시물 영상 수집을 사용하려면 Nest Library 앱을 0.10.1 이상으로 업데이트하세요.');
+        }
+      }
     }
-    async function enqueue(input){const config=await loadConnection();if(input.mode==='video')await requireVideoCapture(config);else await status(config);return request('/api/capture/jobs',capturePayload(input),config);}
+    async function enqueue(input){const config=await loadConnection(),payload=capturePayload(input);if(payload.mode==='video')await requireVideoCapture(config,payload.url);else await status(config);return request('/api/capture/jobs',payload,config);}
     async function jobs(){const value=await request('/api/capture/jobs');if(!value||!Array.isArray(value.jobs))throw new Error('수집 대기열을 읽을 수 없습니다. 앱을 업데이트하세요.');return value;}
     async function jobAction(id,action){if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id)||!['retry','cancel'].includes(action))throw new Error('Invalid queue action');return request('/api/capture/jobs/'+id+'/'+action,{});}
     return { restrictStorage, loadConnection, saveConnection, status, folders, capture,enqueue,jobs,jobAction,requireVideoCapture };

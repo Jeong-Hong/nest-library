@@ -19,7 +19,7 @@ class LocalAPI{
   const send=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
   try{
    const url=new URL(req.url,'http://127.0.0.1'),library=this.getLibrary();let result;
-   if(req.method==='GET'&&url.pathname==='/api/status')result={application:'Nest Library',version:1,itemCount:library.count(),videoCapture:!!this.queue};
+   if(req.method==='GET'&&url.pathname==='/api/status')result={application:'Nest Library',version:1,itemCount:library.count(),videoCapture:!!this.queue,xVideoCapture:!!this.queue};
    else if(req.method==='GET'&&url.pathname==='/api/items')result=library.queryPage({search:url.searchParams.get('search')||''},{offset:Number(url.searchParams.get('offset')||0),limit:Number(url.searchParams.get('limit')||200)});
    else if(req.method==='GET'&&url.pathname==='/api/folders')result=library.catalog().folders;
    else if(req.method==='GET'&&url.pathname==='/api/capture/jobs'&&this.queue)result=this.queue.list();

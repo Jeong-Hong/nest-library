@@ -8,7 +8,8 @@ const { seedLibrary } = require('./seed.cjs');
 const { decodePSD, inspectMedia } = require('./media.cjs');
 const { BackupManager } = require('./backup.cjs');
 const { ThumbnailCache } = require('./thumb-cache.cjs');
-const { CaptureService, similarImages } = require('./capture.cjs');
+const { CaptureService, checkedURL, similarImages } = require('./capture.cjs');
+const { xVideoPost, resolveXVideo, isPublicXMp4 } = require('./x-video.cjs');
 const { LocalAPI } = require('./local-api.cjs');
 const { captureWebPage } = require('./web-capture.cjs');
 const { PluginManager } = require('./plugins.cjs');
@@ -226,6 +227,15 @@ function registerIPC() {
   handle('capture',async value=>analyzeImported(await captureService.capture(value)));
   handle('captureJobs',()=>captureQueue.list());
   handle('captureEnqueue',value=>captureQueue.enqueue(value));
+  handle('findVideoAddress',url=>{
+    const post=xVideoPost(checkedURL(url));
+    if(!post)throw new Error('공개 X 영상 게시물의 주소를 입력해 주세요.');
+    return resolveXVideo(post);
+  });
+  handle('copyVideoAddress',async url=>{
+    if(!isPublicXMp4(url))throw new Error('복사할 X 영상 주소가 없습니다.');
+    await clipboard.writeText(url);
+  });
   handle('captureRetry',id=>captureQueue.retry(id));
   handle('captureCancel',id=>captureQueue.cancel(id));
   handle('pasteClipboard',async()=>analyzeImported(await captureService.capture(await readClipboardCapture(clipboard,nativeImage))));

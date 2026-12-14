@@ -35,6 +35,9 @@
    try { filename=decodeURIComponent(filename); } catch {}
    found.set(url,{id:String(found.size),url,title:String(title||filename||'영상').trim().slice(0,255),poster:poster||null,width,height,host:parsed.host});
   }
+  const xHost=/^(?:www\.)?(?:x\.com|twitter\.com)$|^mobile\.twitter\.com$/i;
+  const xPost=/^\/(?:[a-z0-9_]+|i\/web)\/status\/\d{1,20}(?:\/video\/[1-4])?\/?$/i;
+  if (xHost.test(location.hostname) && xPost.test(location.pathname)) add(location.href,{title:'현재 X 게시물의 영상'});
   for (const video of document.querySelectorAll('video')) {
    const details={title:video.getAttribute('aria-label')||video.title,poster:/^https?:/.test(video.poster)&&video.poster.length<=8192?video.poster:null,width:video.videoWidth,height:video.videoHeight};
    add(video.currentSrc,details);

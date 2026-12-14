@@ -252,6 +252,12 @@
 .collection-actions svg{height:14px;width:14px}
 .capture-dialog{width:510px}
 .capture-classification{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.video-address-lookup{margin-bottom:14px}
+.video-address-lookup .quiet-button{border-color:var(--line)}
+.video-address-result{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-top:8px}
+#dialog-body .video-address-result>.field-group{margin-bottom:0}
+#dialog-body .capture-lookup-status{margin:4px 0 0}
+#dialog-body .capture-lookup-status:empty{display:none}
 #dialog-body .capture-mode-hint{background:#1e1f29;border-left:2px solid var(--accent);padding:9px 12px;border-radius:3px}
 .capture-dialog #capture-text{min-height:130px;resize:vertical}
 .similar-dialog{width:750px;max-height:calc(100vh - 50px)}

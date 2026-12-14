@@ -1,9 +1,55 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {Library}=require('../src/store.cjs'),{CaptureService,similarImages}=require('../src/capture.cjs'),{LocalAPI}=require('../src/local-api.cjs');
 const {CaptureQueue}=require('../src/capture-queue.cjs');
+const {xVideoPost}=require('../src/x-video.cjs');
 const videoFixture=require('./video-fixture.cjs');
 const tmp=path.join(__dirname,'../work/test-fixtures');fs.mkdirSync(tmp,{recursive:true});
 function fixture(){const root=fs.mkdtempSync(path.join(tmp,'capture-')),library=new Library(path.join(root,'library')),capture=new CaptureService(root,()=>library);return {root,library,capture};}
+test('an X video permalink resolves the selected public MP4 and preserves the post URL',async(t)=>{
+ const {library,capture}=fixture();
+ t.after(()=>library.close());
+ const post='https://x.com/test_user/status/1234567890123456789/video/2';
+ const expected='https://video.twimg.com/test/high.mp4';
+ const calls=[];
+ const media=(variants,downloadInfo)=>({type:'video',video_info:{variants,downloadInfo}});
+ const variant=(url,bitrate,content_type='video/mp4')=>({url,bitrate,content_type});
+ const data={__typename:'Tweet',id_str:'1234567890123456789',mediaDetails:[
+  media([variant('https://video.twimg.com/test/first.mp4',1000)]),
+  {type:'photo'},
+  media([
+   variant('https://video.twimg.com/test/list.m3u8',9000,'application/x-mpegURL'),
+   variant('https://video.twimg.com.invalid/test/foreign.mp4',9000),
+   variant('https://video.twimg.com/test/low.mp4',100),
+   variant(expected,200)
+  ])
+ ]};
+ const mp4=Buffer.from('00000018667479706d703432000000006d70343269736f6d','hex');
+ t.mock.method(globalThis,'fetch',async(input,options)=>{
+  const url=new URL(input);
+  calls.push(url);
+  assert.equal(options.redirect,'error');
+  if(url.hostname==='cdn.syndication.twimg.com'){
+   assert.equal(url.searchParams.get('id'),data.id_str);
+   return Response.json(data);
+  }
+  assert.equal(url.href,expected);
+  const response=new Response(mp4,{headers:{'Content-Type':'video/mp4'}});
+  Object.defineProperty(response,'url',{value:expected});
+  return response;
+ });
+ assert.deepEqual(xVideoPost('https://twitter.com/i/web/status/'+data.id_str),{id:data.id_str,index:0});
+ assert.equal(xVideoPost('https://x.com.invalid/i/status/'+data.id_str),null);
+ const result=await capture.capture({mode:'video',url:post});
+ const [item]=result.added;
+ assert.equal(item.url,post);assert.equal(item.ext,'mp4');assert.equal(item.kind,'video');
+ assert.deepEqual(fs.readFileSync(library.resolveItemFile(item.id)),mp4);
+ assert.equal(calls.length,2);
+ data.mediaDetails[2].video_info.downloadInfo={allowDownload:false};
+ await assert.rejects(capture.capture({mode:'video',url:post}),/다운로드를 허용하지/);
+ data.possibly_sensitive=true;
+ await assert.rejects(capture.capture({mode:'video',url:post}),/공개 조회/);
+ assert.equal(calls.length,4);assert.equal(library.count(),1);
+});
 test('video capture saves original bytes and handles retry, deduplication, cancellation and invalid payloads',async()=>{
  const {root,library,capture}=fixture(),getLibrary=()=>library;
  const queue=new CaptureQueue(root,getLibrary,capture,{autoStart:false});

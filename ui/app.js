@@ -341,21 +341,44 @@ function captureDialog(){
   const folders=el('label','field-group');folders.append(el('span','','저장할 폴더'));const folder=document.createElement('select');folder.id='capture-folder';folder.append(new Option('폴더 없이 저장',''));orderedFolders(state.snapshot.folders).forEach(value=>folder.append(new Option(folderLabel(value),value.id)));folder.value=state.folderId||'';folders.append(folder);
   const tags=field('태그','capture-tags','text',state.tag||'','쉼표로 구분');const classification=el('div','capture-classification');classification.append(folders,tags.group);
   const hint=el('p','capture-mode-hint');hint.id='capture-mode-hint';
-  function updateMode(){const isText=select.value==='text';text.group.classList.toggle('hidden',!isText);text.input.disabled=!isText;text.input.required=isText;url.input.required=!isText;hint.textContent={bookmark:'주소와 제목을 텍스트 파일로 저장합니다. 원본 페이지 내용을 내려받지는 않습니다.',download:'직접 다운로드할 파일이나 이미지의 HTTP/HTTPS 주소를 입력해 주세요. 최대 50 MiB까지 가져옵니다.',video:'MP4·WebM·MOV·MKV·AVI 파일의 직접 주소를 입력해 주세요. 최대 2 GiB까지 수집 대기열에서 다운로드합니다.',screenshot:'별도의 웹 캡처 세션으로 페이지를 엽니다. 기존 브라우저 로그인과 쿠키는 공유하지 않습니다. 로그인한 현재 화면은 브라우저 확장에서 캡처해 주세요.',text:'입력한 내용을 텍스트 파일로 저장합니다. 출처 주소는 선택 사항입니다.'}[select.value];}
-  select.addEventListener('change',updateMode);updateMode();
-  showForm('웹 · 텍스트 수집',[url.group,title.group,mode,hint,text.group,classification],async()=>{
+  const lookup=el('div','video-address-lookup');
+  const output=field('MP4 직접 주소','capture-video-address','text','');output.input.readOnly=true;
+  const status=el('p','capture-lookup-status');status.setAttribute('role','status');
+  const copy=button('주소 복사',null,'quiet-button',async()=>{
+    try{await api.copyVideoAddress(output.input.value);status.textContent='주소를 복사했습니다.';}
+    catch(error){status.textContent=error.message;}
+  });
+  copy.id='copy-video-address';
+  const result=el('div','video-address-result hidden');result.append(output.group,copy);
+  const find=button('X 영상 직접 주소 찾기',null,'quiet-button',async()=>{
+    if(!url.input.reportValidity())return;
+    const requested=url.input.value.trim();
+    find.disabled=true;result.classList.add('hidden');status.textContent='X 영상 주소를 확인 중…';
+    try{
+      const address=await api.findVideoAddress(requested);
+      if(requested!==url.input.value.trim())return;
+      output.input.value=address;result.classList.remove('hidden');status.textContent='';
+    }catch(error){if(requested===url.input.value.trim())status.textContent=error.message.replace(/^Error invoking remote method '[^']+': Error: /,'');}
+    finally{find.disabled=false;}
+  });
+  find.id='find-video-address';lookup.append(find,status,result);
+  url.input.addEventListener('input',()=>{output.input.value='';result.classList.add('hidden');status.textContent='';});
+  function updateMode(){const isText=select.value==='text';text.group.classList.toggle('hidden',!isText);text.input.disabled=!isText;text.input.required=isText;url.input.required=!isText;hint.textContent={bookmark:'주소와 제목을 텍스트 파일로 저장합니다. 원본 페이지 내용을 내려받지는 않습니다.',download:'직접 다운로드할 파일이나 이미지의 HTTP/HTTPS 주소를 입력해 주세요. 최대 50 MiB까지 가져옵니다.',video:'영상 파일의 직접 주소 또는 공개 X 영상 게시물 링크를 입력한 뒤 영상 다운로드를 누르세요. 최대 2 GiB까지 저장합니다.',screenshot:'별도의 웹 캡처 세션으로 페이지를 엽니다. 기존 브라우저 로그인과 쿠키는 공유하지 않습니다. 로그인한 현재 화면은 브라우저 확장에서 캡처해 주세요.',text:'입력한 내용을 텍스트 파일로 저장합니다. 출처 주소는 선택 사항입니다.'}[select.value];lookup.classList.toggle('hidden',select.value!=='video');formSubmitButton().textContent=select.value==='video'?'영상 다운로드':'수집하기';}
+  select.addEventListener('change',updateMode);
+  showForm('웹 · 텍스트 수집',[url.group,title.group,mode,hint,lookup,text.group,classification],async()=>{
     if(collectionBusy)throw new Error('진행 중인 수집이 끝난 뒤 다시 시도해 주세요.');collectionBusy=true;const submit=formSubmitButton();submit.textContent=select.value==='screenshot'?'웹 페이지를 캡처하는 중…':'자료를 수집하는 중…';
     try{
       const input={url:url.input.value.trim(),title:title.input.value.trim(),mode:select.value,folderId:folder.value||null,tags:parseTags(tags.input.value)};
       if(input.mode==='video'){
         await api.captureEnqueue(input);
-        toast('영상을 수집 대기열에 추가했습니다.','success');
+        $('form-dialog').close();
+        $('capture-queue-button').click();
       }else{
         if(input.mode==='text')input.text=text.input.value;
         await reportCollection(await api.capture(input),'수집 자료');
       }
     }finally{collectionBusy=false;}
-  },'수집하기');$('form-dialog').classList.add('capture-dialog');formSubmitButton().dataset.captureAction='submit';
+  },'수집하기');$('form-dialog').classList.add('capture-dialog');formSubmitButton().dataset.captureAction='submit';updateMode();
 }
 async function pasteClipboard(){
   if(collectionBusy||state.loading)return;collectionBusy=true;const trigger=$('paste-button');trigger.disabled=true;loading(true,'클립보드 자료를 가져오는 중');

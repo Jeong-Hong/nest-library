@@ -36,19 +36,20 @@ function videoExtension(header, hint) {
   throw new Error(unsupported);
 }
 
-async function downloadVideo(url, directory, { signal, checkedURL }) {
+async function downloadVideo(url, directory, { signal, checkedURL, directOnly = false }) {
   if (/\.(?:m3u8?|mpd)$/i.test(new URL(url).pathname)) throw new Error(unsupported);
   const idle = new AbortController();
   const timer = setTimeout(() => idle.abort(new Error('30초 동안 영상 데이터를 받지 못했습니다.')), 30000);
   const downloadSignal = signal ? AbortSignal.any([idle.signal, signal]) : idle.signal;
   let response;
   try {
-    response = await fetch(url, { signal: downloadSignal, headers: { 'Accept-Encoding': 'identity' } });
+    response = await fetch(url, { signal: downloadSignal, redirect: directOnly ? 'error' : 'follow', headers: { 'Accept-Encoding': 'identity' } });
     timer.refresh();
     if (!response.ok) throw new Error('영상 다운로드 HTTP ' + response.status);
     const finalURL = new URL(checkedURL(response.url));
     const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
     if (mime?.includes('mpegurl') || mime === 'application/dash+xml' || /\.(?:m3u8?|mpd)$/i.test(finalURL.pathname)) throw new Error(unsupported);
+    if (mime === 'text/html') throw new Error('웹 페이지가 열렸습니다. 영상 파일의 직접 주소나 공개 X 게시물 링크를 입력해 주세요.');
     if (mime && !videoTypes.has(mime) && !['application/octet-stream', 'binary/octet-stream', 'application/x-matroska'].includes(mime)) throw new Error(unsupported);
     if (response.status !== 200 || response.headers.has('content-range') || !response.body) throw new Error('전체 영상 파일을 받지 못했습니다.');
     const length = Number(response.headers.get('content-length'));

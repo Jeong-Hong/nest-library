@@ -1,6 +1,7 @@
 'use strict';
 const {isImageItem}=require('./image-formats.cjs');
 const {downloadVideo}=require('./video-download.cjs');
+const {xVideoPost,resolveXVideo}=require('./x-video.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 function checkedURL(input){const url=new URL(input);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.href.length>8192)throw new Error('HTTP/HTTPS 주소를 입력해 주세요.');return url.href;}
 class CaptureService{
@@ -26,15 +27,17 @@ class CaptureService{
    if (!url) throw new Error('영상 파일 주소가 필요합니다.');
    const directory=fs.mkdtempSync(path.join(this.root,'video-'));
    try {
-     const downloaded=await downloadVideo(url,directory,{signal,checkedURL});
+     const post=xVideoPost(url);
+     const source=post?await resolveXVideo(post,signal):url;
+     const downloaded=await downloadVideo(source,directory,{signal,checkedURL,directOnly:!!post});
      signal?.throwIfAborted();
      if (target!==this.getLibrary()) throw new Error('수집 중 라이브러리가 변경됐습니다.');
      const options={
        folderId,tags,
        metadata:{
-         name:(title||downloaded.title).trim()||'수집한 영상',
+         name:(title||(post?'X 영상 '+post.id:downloaded.title)).trim()||'수집한 영상',
          url:sourcePageUrl||url,
-         notes:[sourcePageUrl?'페이지 출처: '+sourcePageUrl:'','영상 출처: '+url].filter(Boolean).join('\n')
+         notes:[sourcePageUrl&&sourcePageUrl!==url?'페이지 출처: '+sourcePageUrl:'','영상 출처: '+url].filter(Boolean).join('\n')
        }
      };
      const result=await (this.importer?this.importer(target,[downloaded.file],options):target.importFiles([downloaded.file],options));
