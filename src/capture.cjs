@@ -1,14 +1,56 @@
 'use strict';
 const {isImageItem}=require('./image-formats.cjs');
+const {downloadVideo}=require('./video-download.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 function checkedURL(input){const url=new URL(input);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.href.length>8192)throw new Error('HTTP/HTTPS 주소를 입력해 주세요.');return url.href;}
 class CaptureService{
  constructor(dataRoot,getLibrary,{screenshot,importer}={}){this.root=path.join(dataRoot,'incoming');this.getLibrary=getLibrary;this.screenshot=screenshot;this.importer=importer;fs.mkdirSync(this.root,{recursive:true});}
  guard(){let p=path.parse(this.root).root;for(const part of this.root.slice(p.length).split(path.sep).filter(Boolean)){p=path.join(p,part);if(fs.lstatSync(p).isSymbolicLink())throw new Error('Capture directory links are forbidden');}}
+ cleanupVideoDirectory(directory) {
+   this.guard();
+   if (!fs.lstatSync(directory).isDirectory()) return;
+   for (const name of fs.readdirSync(directory)) {
+     if (/^(download\.part|original\.(mp4|mov|webm|mkv|avi))$/.test(name)) fs.rmSync(path.join(directory, name), {force:true});
+   }
+   fs.rmdirSync(directory);
+ }
+ cleanupInterruptedVideos() {
+   try { this.guard(); } catch { return; }
+   for (const entry of fs.readdirSync(this.root, {withFileTypes:true})) {
+     if (entry.isDirectory() && /^video-[a-zA-Z0-9]{6}$/.test(entry.name)) {
+       try { this.cleanupVideoDirectory(path.join(this.root, entry.name)); } catch {}
+     }
+   }
+ }
+ async captureVideo(target, {url,title,tags,folderId,sourcePageUrl}, signal) {
+   if (!url) throw new Error('영상 파일 주소가 필요합니다.');
+   const directory=fs.mkdtempSync(path.join(this.root,'video-'));
+   try {
+     const downloaded=await downloadVideo(url,directory,{signal,checkedURL});
+     signal?.throwIfAborted();
+     if (target!==this.getLibrary()) throw new Error('수집 중 라이브러리가 변경됐습니다.');
+     const options={
+       folderId,tags,
+       metadata:{
+         name:(title||downloaded.title).trim()||'수집한 영상',
+         url:sourcePageUrl||url,
+         notes:[sourcePageUrl?'페이지 출처: '+sourcePageUrl:'','영상 출처: '+url].filter(Boolean).join('\n')
+       }
+     };
+     const result=await (this.importer?this.importer(target,[downloaded.file],options):target.importFiles([downloaded.file],options));
+     if (!result.added.length && !result.duplicates.length) throw new Error(result.skipped[0]?.reason||'영상을 라이브러리에 저장하지 못했습니다.');
+     target.refresh?.();
+     return result;
+   } finally {
+     // A locked temporary file can be removed at the next app startup.
+     try { this.cleanupVideoDirectory(directory); } catch {}
+   }
+ }
  async capture({url='',title='',mode='bookmark',imageData,text='',folderId=null,tags=[],sourcePageUrl='',sourceImageUrl=''}={}, {signal,library:owner}={}){
    const target=owner||this.getLibrary();signal?.throwIfAborted();if(sourcePageUrl)sourcePageUrl=checkedURL(sourcePageUrl);if(sourceImageUrl)sourceImageUrl=checkedURL(sourceImageUrl);
-   this.guard();if(url)url=checkedURL(url);if(!['bookmark','download','screenshot','image','text'].includes(mode))throw new Error('Unknown capture mode');
+   this.guard();if(url)url=checkedURL(url);if(!['bookmark','download','video','screenshot','image','text'].includes(mode))throw new Error('Unknown capture mode');
    if(typeof title!=='string'||title.length>255)throw new Error('Title must be at most 255 characters');
+   if(mode==='video')return this.captureVideo(target,{url,title,folderId,tags,sourcePageUrl},signal);
    let bytes,ext='txt';
    if(mode==='text'){if(typeof text!=='string'||!text.trim()||Buffer.byteLength(text)>1024*1024)throw new Error('텍스트는 1 MiB 이하로 입력해 주세요.');bytes=Buffer.from(text);title=title||text.trim().split(/\r?\n/)[0].slice(0,255);}
    else if(mode==='bookmark'){if(!url)throw new Error('주소가 필요합니다.');bytes=Buffer.from((title||new URL(url).hostname)+'\n'+url+'\n');}

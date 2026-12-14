@@ -60,7 +60,7 @@
   }
 
   function capturePayload(input) {
-    if (!input || !['bookmark', 'download', 'screenshot', 'image'].includes(input.mode)) throw new Error('지원하지 않는 수집 방식이에요.');
+    if (!input || !['bookmark', 'download', 'video', 'screenshot', 'image'].includes(input.mode)) throw new Error('지원하지 않는 수집 방식이에요.');
     const payload = {
       mode: input.mode, url: checkedURL(input.url), title: String(input.title || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 255),
       tags: checkedTags(input.tags || []), folderId: checkedFolder(input.folderId)
@@ -137,10 +137,13 @@
       await status(connection);
       return resultMessage(await request('/api/capture', payload, connection));
     }
-    async function enqueue(input){const config=await loadConnection();await status(config);return request('/api/capture/jobs',capturePayload(input),config);}
+    async function requireVideoCapture(connection) {
+      if ((await status(connection)).videoCapture !== true) throw new Error('영상 수집을 사용하려면 Nest Library 앱을 0.10.0 이상으로 업데이트하세요.');
+    }
+    async function enqueue(input){const config=await loadConnection();if(input.mode==='video')await requireVideoCapture(config);else await status(config);return request('/api/capture/jobs',capturePayload(input),config);}
     async function jobs(){const value=await request('/api/capture/jobs');if(!value||!Array.isArray(value.jobs))throw new Error('수집 대기열을 읽을 수 없습니다. 앱을 업데이트하세요.');return value;}
     async function jobAction(id,action){if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id)||!['retry','cancel'].includes(action))throw new Error('Invalid queue action');return request('/api/capture/jobs/'+id+'/'+action,{});}
-    return { restrictStorage, loadConnection, saveConnection, status, folders, capture,enqueue,jobs,jobAction };
+    return { restrictStorage, loadConnection, saveConnection, status, folders, capture,enqueue,jobs,jobAction,requireVideoCapture };
   }
 
   const api = { DEFAULT_BASE_URL, CONNECTION_KEY, DEFAULTS_KEY, RESULT_KEY, MAX_IMAGE_BYTES, MAX_BODY_BYTES, checkedBaseURL, checkedToken, checkedURL, checkedTags, parseTags, checkedFolder, checkedPNG, capturePayload, safeMessage, resultMessage, createClient };

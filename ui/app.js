@@ -336,16 +336,25 @@ async function reportCollection(result,label='자료'){
 function captureDialog(){
   const url=field('웹 주소','capture-url','url','','https://…');url.input.maxLength=8192;
   const title=field('이름 · 비워 두면 자동으로 지정','capture-title','text','','자료 이름');title.input.maxLength=255;
-  const mode=el('label','field-group');mode.append(el('span','','수집 방식'));const select=document.createElement('select');select.id='capture-mode';select.append(new Option('웹 북마크 · 주소 저장','bookmark'),new Option('파일 · 이미지 URL 다운로드','download'),new Option('웹 페이지 스크린샷','screenshot'),new Option('텍스트 저장','text'));mode.append(select);
+  const mode=el('label','field-group');mode.append(el('span','','수집 방식'));const select=document.createElement('select');select.id='capture-mode';select.append(new Option('웹 북마크 · 주소 저장','bookmark'),new Option('파일 · 이미지 URL 다운로드','download'),new Option('영상 URL 다운로드','video'),new Option('웹 페이지 스크린샷','screenshot'),new Option('텍스트 저장','text'));mode.append(select);
   const text=field('저장할 텍스트 · 최대 1 MiB','capture-text','textarea','','메모하거나 수집한 텍스트');text.input.rows=7;
   const folders=el('label','field-group');folders.append(el('span','','저장할 폴더'));const folder=document.createElement('select');folder.id='capture-folder';folder.append(new Option('폴더 없이 저장',''));orderedFolders(state.snapshot.folders).forEach(value=>folder.append(new Option(folderLabel(value),value.id)));folder.value=state.folderId||'';folders.append(folder);
   const tags=field('태그','capture-tags','text',state.tag||'','쉼표로 구분');const classification=el('div','capture-classification');classification.append(folders,tags.group);
   const hint=el('p','capture-mode-hint');hint.id='capture-mode-hint';
-  function updateMode(){const isText=select.value==='text';text.group.classList.toggle('hidden',!isText);text.input.disabled=!isText;text.input.required=isText;url.input.required=!isText;hint.textContent={bookmark:'주소와 제목을 텍스트 파일로 저장합니다. 원본 페이지 내용을 내려받지는 않습니다.',download:'직접 다운로드할 파일이나 이미지의 HTTP/HTTPS 주소를 입력해 주세요. 최대 50 MiB까지 가져옵니다.',screenshot:'별도의 웹 캡처 세션으로 페이지를 엽니다. 기존 브라우저 로그인과 쿠키는 공유하지 않습니다. 로그인한 현재 화면은 브라우저 확장에서 캡처해 주세요.',text:'입력한 내용을 텍스트 파일로 저장합니다. 출처 주소는 선택 사항입니다.'}[select.value];}
+  function updateMode(){const isText=select.value==='text';text.group.classList.toggle('hidden',!isText);text.input.disabled=!isText;text.input.required=isText;url.input.required=!isText;hint.textContent={bookmark:'주소와 제목을 텍스트 파일로 저장합니다. 원본 페이지 내용을 내려받지는 않습니다.',download:'직접 다운로드할 파일이나 이미지의 HTTP/HTTPS 주소를 입력해 주세요. 최대 50 MiB까지 가져옵니다.',video:'MP4·WebM·MOV·MKV·AVI 파일의 직접 주소를 입력해 주세요. 최대 2 GiB까지 수집 대기열에서 다운로드합니다.',screenshot:'별도의 웹 캡처 세션으로 페이지를 엽니다. 기존 브라우저 로그인과 쿠키는 공유하지 않습니다. 로그인한 현재 화면은 브라우저 확장에서 캡처해 주세요.',text:'입력한 내용을 텍스트 파일로 저장합니다. 출처 주소는 선택 사항입니다.'}[select.value];}
   select.addEventListener('change',updateMode);updateMode();
   showForm('웹 · 텍스트 수집',[url.group,title.group,mode,hint,text.group,classification],async()=>{
     if(collectionBusy)throw new Error('진행 중인 수집이 끝난 뒤 다시 시도해 주세요.');collectionBusy=true;const submit=formSubmitButton();submit.textContent=select.value==='screenshot'?'웹 페이지를 캡처하는 중…':'자료를 수집하는 중…';
-    try{await reportCollection(await api.capture({url:url.input.value.trim(),title:title.input.value.trim(),mode:select.value,text:select.value==='text'?text.input.value:undefined,folderId:folder.value||null,tags:parseTags(tags.input.value)}),'수집 자료');}finally{collectionBusy=false;}
+    try{
+      const input={url:url.input.value.trim(),title:title.input.value.trim(),mode:select.value,folderId:folder.value||null,tags:parseTags(tags.input.value)};
+      if(input.mode==='video'){
+        await api.captureEnqueue(input);
+        toast('영상을 수집 대기열에 추가했습니다.','success');
+      }else{
+        if(input.mode==='text')input.text=text.input.value;
+        await reportCollection(await api.capture(input),'수집 자료');
+      }
+    }finally{collectionBusy=false;}
   },'수집하기');$('form-dialog').classList.add('capture-dialog');formSubmitButton().dataset.captureAction='submit';
 }
 async function pasteClipboard(){

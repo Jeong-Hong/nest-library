@@ -319,6 +319,7 @@ app.whenReady().then(async () => {
   seedLibrary(library, projectRoot);
   library.clearMetadataHistory();
   captureService=new CaptureService(dataRoot,()=>library,{screenshot:url=>captureWebPage(url,{BrowserWindow,session}),importer:(target,paths,options)=>backgroundPool.run('import',{root:target.root,paths,options},5)});
+  captureService.cleanupInterruptedVideos();
   pluginManager=new PluginManager(projectRoot,()=>library);
   aiService=new AIService(dataRoot,()=>library,{prepareImage:prepareAIImage,searcher:payload=>backgroundPool.run('vectorSearch',payload,20),onChanged:notifyChanged});
   aiSetup=new AIInstaller(dataRoot,aiService);try{await aiSetup.restore();}catch(error){aiSetup.job={...aiSetup.job,state:'failed',message:error.message};}

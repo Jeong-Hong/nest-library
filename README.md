@@ -1,4 +1,4 @@
-# Nest Library 0.9.0
+# Nest Library 0.10.0
 
 [버전별 변경 이력](CHANGELOG.md)
 
@@ -6,7 +6,7 @@ Eagle의 기능과 사용 흐름을 정적 분석하고 독립 코드로 재구�
 
 ## 실행
 
-Windows는 start-packaged.cmd를 더블클릭합니다. desktop-v0.9.0\NestLibrary.exe를 직접 실행해도 됩니다. 전체 프로젝트 폴더 구조를 유지해 주세요. 전용 실행 파일은 Node/PATH를 바꾸지 않고 실행되며 기존 start.cmd도 소스 실행용으로 사용할 수 있습니다. 두 실행 방식은 같은 독립 data 폴더를 사용합니다.
+Windows는 start-packaged.cmd를 더블클릭합니다. desktop-v0.10.0\NestLibrary.exe를 직접 실행해도 됩니다. 전체 프로젝트 폴더 구조를 유지해 주세요. 전용 실행 파일은 Node/PATH를 바꾸지 않고 실행되며 기존 start.cmd도 소스 실행용으로 사용할 수 있습니다. 두 실행 방식은 같은 독립 data 폴더를 사용합니다.
 
 Apple Silicon Mac의 이전 검증 공유 파일은 `NestLibrary-0.8.0-mac-arm64.zip`입니다. 0.9.0은 같은 소스의 Mac CI에서 새 패키지와 폴더 연결 검증을 생성합니다. 이 Windows PC에서는 0.9.0 Mac 실행을 검증하지 않았습니다. Mac에서 압축을 풀고 `Nest Library.app`을 응용 프로그램 폴더로 복사합니다. `npm run build:mac` 또는 저장소의 Apple Silicon Mac build에서 재생성할 수 있습니다. macOS14 이상 대상이며 `.app`은 자료를 `~/Library/Application Support/Nest Library/data`에 저장합니다. 개인 배포본은 Developer ID 서명·공증을 하지 않아 최초 실행 승인이 필요할 수 있습니다. [Mac 배포·AI 선택 설치·검증 범위](docs/AI-SETUP-0.8.0.md)를 확인하세요.
 
@@ -20,7 +20,11 @@ Ctrl+F 검색, Ctrl+I 또는 Ctrl+O 파일 가져오기, 라이브러리에서 C
 
 카드 또는 빈 공간에서 드래그해 복수 선택합니다. Ctrl/Cmd+드래그는 선택을 토글하고 Shift+드래그는 합칩니다. Esc는 이전 선택으로 되돌립니다. 격자·워터폴·목록에서 가장자리 자동 스크롤을 지원하며 현재 페이지 200개 범위입니다.
 
-브라우저 확장은 browser-extension 폴더를 Chrome/Edge에서 수동으로 로드합니다. 앱의 브라우저·API 연동 창에서 시작한 뒤 주소와 토큰을 확장 옵션에 입력합니다. API는 127.0.0.1에서만 연결받습니다. 토큰을 일반 문서에 저장하지 마세요. 확장 0.2.1은 북마크·현재 화면·로그인된 탭 전체·영역 캡처·이미지 복수 수집을 지원합니다. 앱과 팝업의 수집 대기열에서 저장·실패·재시도·취소와 이미지 분석을 확인합니다. 확장 0.2.1은 작은 교차 출처 이미지의 잘못된 20MiB 오류를 수정합니다. 확장 관리 화면에서 확장을 새로고침하고 대상 웹 페이지도 새로고침하세요. [설치와 제한](docs/BROWSER-EXTENSION.md), [0.5.0 검증](docs/BROWSER-COLLECTOR-0.5.0.md)을 확인하세요. plugins/example에는 직접 실행할 수 있는 태그 추가·스마트 폴더 예제가 있고 docs/PLUGINS.md에 스키마가 있습니다.
+Chrome/Edge의 **Nest Library Collector**는 북마크·화면 캡처·이미지와 영상 파일을 수집합니다. 앱의 **브라우저·API 연동**에서 API를 시작한 뒤 확장 설정에 연결 주소와 토큰을 입력합니다. 이미 설치한 경우 새 앱을 실행하고 확장 관리 화면과 대상 페이지를 새로고침하세요. [확장 설치와 연결](docs/BROWSER-EXTENSION.md).
+
+확장의 **페이지 영상 모으기**에서 저장할 영상을 고르거나, 앱의 **웹 자료 수집 → 영상 URL 다운로드**에 직접 파일 주소를 붙여넣습니다. MP4·WebM·MOV·MKV·AVI 파일을 최대 2 GiB까지 저장합니다. 수집 대기열에서 상태·재시도·취소를 확인합니다. [지원 범위와 사용법](docs/BROWSER-EXTENSION.md#영상-파일-수집).
+
+plugins/example에는 태그 추가·스마트 폴더 예제가 있습니다. [플러그인 스키마](docs/PLUGINS.md).
 
 ## 전문 이미지
 

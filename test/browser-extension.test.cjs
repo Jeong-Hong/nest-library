@@ -36,7 +36,7 @@ function mock() {
   const fetch = async (url, options) => {
     state.requests.push({ url, options });
     if (state.fetchHandler) return state.fetchHandler(url, options);
-    const response = url.endsWith('/api/capture/jobs') ? (options.method==='GET'?{jobs:[],processing:{}}:{id:'11111111-1111-1111-1111-111111111111',state:'queued'}) : url.endsWith('/api/status') ? { application: 'Nest Library', version: 1, itemCount: 2 } : url.endsWith('/api/folders') ? [{ id: 'folder-1', name: 'References', parentId: null }] : { added: [{ id: 'item-1' }], duplicates: [], skipped: [] };
+    const response = url.endsWith('/api/capture/jobs') ? (options.method==='GET'?{jobs:[],processing:{}}:{id:'11111111-1111-1111-1111-111111111111',state:'queued'}) : url.endsWith('/api/status') ? { application: 'Nest Library', version: 1, itemCount: 2, videoCapture: true } : url.endsWith('/api/folders') ? [{ id: 'folder-1', name: 'References', parentId: null }] : { added: [{ id: 'item-1' }], duplicates: [], skipped: [] };
     return { ok: true, status: 200, json: async () => copy(response) };
   };
   return { state, chrome, fetch };
@@ -169,10 +169,10 @@ test('badge failure after a successful import does not report the import as fail
   assert.equal(response.ok, true); assert.equal(response.status, 'queued'); assert.equal(f.state.storage.nestLastResult.ok, true);
 });
 
-test('context menus register only web targets and route image and link collection correctly', async () => {
+test('context menus register only web targets and route image, link and video collection correctly', async () => {
   const f = mock(), runtime = scriptContext(f); runtime.run('worker.js');
-  f.state.listeners.installed(); await waitFor(() => f.state.menus.length === 2);
-  assert.deepEqual(f.state.menus.map(menu => menu.id), ['nest-image', 'nest-link']);
+  f.state.listeners.installed(); await waitFor(() => f.state.menus.length === 3);
+  assert.deepEqual(f.state.menus.map(menu => menu.id), ['nest-image', 'nest-link', 'nest-video']);
   assert.deepEqual(f.state.menus[0].contexts, ['image']); assert.deepEqual(f.state.menus[0].targetUrlPatterns, ['http://*/*', 'https://*/*']);
   f.state.storage.nestCaptureDefaults = { tags: ['References'], folderId: 'folder-1' };
   f.state.listeners.context({ menuItemId: 'nest-image', srcUrl: 'https://images.test/photo.png' }, f.state.tab);
@@ -184,9 +184,23 @@ test('context menus register only web targets and route image and link collectio
   await waitFor(() => f.state.badges.some(badge => badge.text === 'OK'));
   const bookmark = JSON.parse(f.state.requests.find(request => request.url.endsWith('/api/capture/jobs') && request.options.method==='POST').options.body);
   assert.equal(bookmark.mode, 'bookmark'); assert.equal(bookmark.url, 'https://linked.test/article'); assert.equal(bookmark.title, 'linked.test');
+  assert.deepEqual(f.state.menus[2].contexts, ['video']);
+  f.state.requests = []; f.state.badges = [];
+  f.state.listeners.context({ menuItemId: 'nest-video', srcUrl: 'https://cdn.test/clip.webm' }, f.state.tab);
+  await waitFor(() => f.state.badges.some(badge => badge.text === 'OK'));
+  const video = JSON.parse(f.state.requests.find(request => request.url.endsWith('/api/capture/jobs') && request.options.method==='POST').options.body);
+  assert.equal(video.mode, 'video'); assert.equal(video.url, 'https://cdn.test/clip.webm'); assert.equal(video.sourcePageUrl, f.state.tab.url);
+  assert.deepEqual(video.tags, ['References']); assert.equal(video.folderId, 'folder-1');
   f.state.requests = []; f.state.badges = [];
   f.state.listeners.context({ menuItemId: 'nest-image', srcUrl: 'blob:https://images.test/not-a-download' }, f.state.tab);
   await waitFor(() => f.state.badges.some(badge => badge.text === '!')); assert.equal(f.state.requests.length, 0);
+});
+
+test('video collection tells users with an older app that they need to update', async () => {
+  const f = mock(), client = Core.createClient(f.chrome, f.fetch);
+  f.state.fetchHandler = async () => ({ ok: true, status: 200, json: async () => ({ application: 'Nest Library', version: 1 }) });
+  await assert.rejects(() => client.enqueue({ mode: 'video', url: 'https://cdn.test/clip' }), /0\.10\.0/);
+  assert.equal(f.state.requests.length, 1);
 });
 
 test('image picker falls back to original downloads for page errors and missing or malformed PNG results', async () => {

@@ -2,11 +2,15 @@ const {waitFor}=require('./wait.cjs');
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {_electron}=require('playwright-core'),{encodePNG}=require('../src/media.cjs');
+const videoFixture=require('./video-fixture.cjs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'work/verification'),env={...process.env,NEST_TEST_MODE:'1',NEST_TEST_RUN:'capture-ui-'+Date.now()};delete env.ELECTRON_RUN_AS_NODE;
 let app,page,server;const errors=[],results=[];async function check(name,fn){await fn();results.push({name,passed:true});console.log('PASS '+name);}
 async function main(){
- server=http.createServer((_req,res)=>{res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Own capture fixture</title><body style="margin:0;background:#2455b8;height:1500px;color:white"><h1>Own web capture fixture</h1></body>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
- app=await _electron.launch({executablePath:path.join(root,'node_modules/electron/dist/electron.exe'),args:[root],env});page=await app.firstWindow();await page.waitForURL('app-ui://nest/index.html');page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));await waitFor(page,()=>document.querySelectorAll('.item-card').length===12);
+ server=http.createServer((req,res)=>{if(req.url==='/video'){res.writeHead(200,{'Content-Type':'video/webm'}).end(videoFixture);return;}res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Own capture fixture</title><body style="margin:0;background:#2455b8;height:1500px;color:white"><h1>Own web capture fixture</h1></body>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+ const packaged=process.env.NEST_CAPTURE_TEST_PACKAGED==='1';
+ const executable=packaged?path.join(root,'desktop-v'+require('../package.json').version,'NestLibrary.exe'):path.join(root,'node_modules/electron/dist/electron.exe');
+ app=await _electron.launch({executablePath:executable,args:packaged?[]:[root],env});page=await app.firstWindow();await page.waitForURL('app-ui://nest/index.html');page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));await waitFor(page,()=>document.querySelectorAll('.item-card').length===12);
+ await waitFor(page,async()=>{const status=await library.analysisStatus();return status.queued===0&&status.active===0&&status.workers.active===0;});
  await check('web bookmark and separate sandbox page screenshot preserve their source URLs',async()=>{
   const a=await page.evaluate(url=>library.capture({mode:'bookmark',url,title:'Own bookmark'}),url);assert.equal(a.added.length,1);
   const b=await page.evaluate(url=>library.capture({mode:'screenshot',url}),url);assert.equal(b.added.length,1);const item=(await page.evaluate(()=>library.snapshot())).items.find(x=>x.id===b.added[0].id);assert.equal(item.ext,'png');assert.equal(item.width,1280);assert.ok(item.height>=1500);assert.equal(item.url,url+'/');
@@ -37,6 +41,30 @@ async function main(){
   const info=await page.evaluate(()=>library.apiInfo());assert.equal(info.running,true);const response=await fetch(info.url+'/api/capture',{method:'POST',headers:{Authorization:'Bearer '+info.token,'Content-Type':'application/json'},body:JSON.stringify({mode:'text',text:'Own live API capture '+Date.now()})});assert.equal(response.status,200);
   await page.locator('#stop-api-button').click();await waitFor(page,()=>!document.getElementById('start-api-button').disabled);assert.equal((await page.evaluate(()=>library.apiInfo())).running,false);
   await page.locator('#dialog-cancel').click();await page.locator('#search-input').fill('Own live API capture');await waitFor(page,()=>document.querySelectorAll('.item-card').length===1);
- });assert.deepEqual(errors,[]);
+ });
+ await check('pasted video URL downloads in the queue and plays from the library',async()=>{
+  await page.locator('#capture-button').click();
+  await page.locator('#capture-mode').selectOption('video');
+  await page.locator('#capture-url').fill(url+'/video');
+  await page.locator('#capture-title').fill('Own captured video');
+  await page.locator('#capture-tags').fill('video-fixture');
+  await page.locator('#dialog-submit').click();
+  await page.locator('#form-dialog').waitFor({state:'hidden'});
+  await page.locator('#capture-queue-button').click();
+  const videoJob=page.locator('.capture-job').filter({hasText:'Own captured video'});
+  await videoJob.getByText('저장 완료',{exact:false}).waitFor();
+  await page.locator('#capture-queue-dialog').getByRole('button',{name:'닫기'}).click();
+  await page.locator('#search-input').fill('Own captured video');
+  const card=page.locator('.item-card').filter({hasText:'Own captured video'});
+  await card.dblclick();
+  await waitFor(page,()=>document.querySelector('#preview-content video')?.readyState>=1);
+  const item=(await page.evaluate(()=>library.snapshot())).items.find(i=>i.name==='Own captured video');
+  assert.equal(item.url,url+'/video');assert.equal(item.kind,'video');assert.deepEqual(item.tags,['video-fixture']);
+  const video=page.locator('#preview-content video');
+  assert.equal(await video.evaluate(element=>element.videoWidth),32);
+  assert.equal(await video.evaluate(element=>element.duration),1);
+  await page.locator('#preview-close').click();
+ });
+ assert.deepEqual(errors,[]);
 }
 main().then(()=>fs.writeFileSync(path.join(out,'capture-ui-results.json'),JSON.stringify({passed:true,results,errors},null,2))).catch(e=>{console.error(e);fs.writeFileSync(path.join(out,'capture-ui-results.json'),JSON.stringify({passed:false,results,errors,failure:e.stack},null,2));process.exitCode=1;}).finally(async()=>{if(app)await app.close();if(server)await new Promise(r=>server.close(r));});

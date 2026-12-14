@@ -723,11 +723,12 @@ class Library {
   snapshot() { this._assertWritable(); return clone({ items: this.state.items, folders: this.state.folders, smartFolders: this.state.smartFolders, tagGroups: this.state.tagGroups, folderItemOrders: this.state.folderItemOrders, settings: this.state.settings }); }
   exportJSON() { return JSON.stringify(this.snapshot(), null, 2); }
 
-  importFiles(paths, { folderId = null, tags = [] } = {}) {
+  importFiles(paths, { folderId = null, tags = [], metadata = null } = {}) {
     this._assertWritable();
     if (!Array.isArray(paths) || paths.length > 5000) throw new Error('Import must contain at most 5000 file paths.');
     if (folderId !== null) this._folder(folderId);
     const validatedTags = unionTags(tagList(tags), folderId === null ? [] : this._folderAutoTags([folderId]));
+    const initial = metadata ? this._validatedPatch({ name: metadata.name, notes: metadata.notes, url: metadata.url }) : {};
     const next = this._draft([]);
     const added = [], duplicates = [], skipped = [], created = [];
     const known = this._knownHashes(next);
@@ -762,7 +763,7 @@ class Library {
           const descriptor = fs.openSync(destination, 'r+');
           try { fs.fsyncSync(descriptor); } finally { fs.closeSync(descriptor); }
           const [mime, kind] = TYPES[ext] || ['application/octet-stream', 'other'];
-          const item = { id, name, ext, size: copiedInfo.size, sha256, fileName, originalName, mime, kind, addedAt: now, modifiedAt: now, ...imageDimensions(destination, ext), tags: [...validatedTags], folderIds: folderId === null ? [] : [folderId], rating: 0, notes: '', url: '', trashedAt: null, annotations: [] };
+          const item = { id, name, ext, size: copiedInfo.size, sha256, fileName, originalName, mime, kind, addedAt: now, modifiedAt: now, ...imageDimensions(destination, ext), tags: [...validatedTags], folderIds: folderId === null ? [] : [folderId], rating: 0, notes: '', url: '', trashedAt: null, annotations: [], ...initial };
           next.items.push(item); added.push(item); known.set(sha256, id);
         } catch (error) {
           if (destination && created.includes(destination)) {

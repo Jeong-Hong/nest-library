@@ -23,10 +23,41 @@
   for(const element of Array.from(document.querySelectorAll('body *')).slice(0,2000)){const value=getComputedStyle(element).backgroundImage;for(const match of value.matchAll(/url\(["']?([^"')]+)["']?\)/g))add(match[1],element.getAttribute('aria-label')||'',element);}
   candidateMap=new Map([...found.values()].map(item=>[item.id,item]));return [...found.values()].map(item=>({...item,url:item.url.startsWith('data:')?null:item.url}));
  }
- function pickImages(jobId,candidates){const ui=shell(jobId),bar=document.createElement('div'),gallery=document.createElement('div'),save=document.createElement('button'),cancel=document.createElement('button');bar.className='bar';bar.textContent='저장할 이미지 선택 · 최대 200개';gallery.className='gallery';save.textContent='선택 이미지 저장';cancel.textContent='취소';const choices=[];
-  for(const item of candidates){const label=document.createElement('label'),image=document.createElement('img'),check=document.createElement('input'),text=document.createElement('span');label.className='card';image.src=candidateMap.get(item.id)?.url||item.url;image.alt=item.title;check.type='checkbox';check.value=item.id;text.textContent=(item.title||'이미지')+' · '+item.width+'×'+item.height;label.append(image,check,text);gallery.append(label);choices.push(check);}
-  save.onclick=()=>{const ids=choices.filter(c=>c.checked).map(c=>c.value);if(!ids.length)return;removeOverlay();chrome.runtime.sendMessage({action:'images-picked',jobId,ids}).catch(()=>{});};cancel.onclick=()=>{removeOverlay();chrome.runtime.sendMessage({action:'selection-cancelled',jobId}).catch(()=>{});};bar.append(save,cancel);ui.shadow.append(gallery,bar);return {started:true};
+ function discoverVideos() {
+  const found=new Map(),videoFile=/\.(mp4|m4v|webm|mov|mkv|avi)$/i;
+  function add(raw, {title,poster,width,height,link=false}={}) {
+   if (!raw || found.size>=200) return;
+   const url=cleanURL(raw);
+   if (!url || !/^https?:/.test(url) || url.length>8192 || found.has(url)) return;
+   const parsed=new URL(url);
+   if (parsed.username || parsed.password || /\.(m3u8?|mpd)$/i.test(parsed.pathname) || (link && !videoFile.test(parsed.pathname))) return;
+   let filename=parsed.pathname.split('/').pop();
+   try { filename=decodeURIComponent(filename); } catch {}
+   found.set(url,{id:String(found.size),url,title:String(title||filename||'영상').trim().slice(0,255),poster:poster||null,width,height,host:parsed.host});
+  }
+  for (const video of document.querySelectorAll('video')) {
+   const details={title:video.getAttribute('aria-label')||video.title,poster:/^https?:/.test(video.poster)&&video.poster.length<=8192?video.poster:null,width:video.videoWidth,height:video.videoHeight};
+   add(video.currentSrc,details);
+   add(video.getAttribute('src'),details);
+   for (const source of video.querySelectorAll('source[src]')) {
+    if (!/mpegurl|dash\+xml/i.test(source.type)) add(source.getAttribute('src'),details);
+   }
+  }
+  for (const link of document.querySelectorAll('a[href]')) add(link.getAttribute('href'),{title:(link.textContent||'').trim()||link.title,link:true});
+  return [...found.values()];
+ }
+ function pickMedia(jobId,candidates,isVideo=false){
+  const type=isVideo?'영상':'이미지',ui=shell(jobId),bar=document.createElement('div'),gallery=document.createElement('div'),save=document.createElement('button'),cancel=document.createElement('button');bar.className='bar';bar.textContent='저장할 '+type+' 선택 · 최대 200개';gallery.className='gallery';save.textContent='선택 '+type+' 저장';cancel.textContent='취소';const choices=[];
+  for(const item of candidates){
+   const label=document.createElement('label'),check=document.createElement('input'),text=document.createElement('span');
+   label.className='card';check.type='checkbox';check.value=item.id;
+   const preview=isVideo?item.poster:candidateMap.get(item.id)?.url||item.url;
+   if(preview){const image=document.createElement('img');image.src=preview;image.alt='';label.append(image);}
+   text.textContent=(item.title||type)+(item.width&&item.height?' · '+item.width+'×'+item.height:'')+(isVideo?' · '+item.host:'');
+   label.append(check,text);gallery.append(label);choices.push(check);
+  }
+  save.onclick=()=>{const ids=choices.filter(c=>c.checked).map(c=>c.value);if(!ids.length)return;removeOverlay();chrome.runtime.sendMessage({action:isVideo?'videos-picked':'images-picked',jobId,ids}).catch(()=>{});};cancel.onclick=()=>{removeOverlay();chrome.runtime.sendMessage({action:'selection-cancelled',jobId}).catch(()=>{});};bar.append(save,cancel);ui.shadow.append(gallery,bar);return {started:true};
  }
  async function readImage(url){url=cleanURL(url);if(!url)throw new Error('Invalid image source');const response=await fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error('Image HTTP '+response.status);const blob=await response.blob();if(blob.size>20*1024*1024)throw new Error('Browser image limit: 20 MiB');const image=await createImageBitmap(blob);try{if(image.width*image.height>20e6)throw new Error('Browser image limit: 20 MP');const canvas=new OffscreenCanvas(image.width,image.height);canvas.getContext('2d').drawImage(image,0,0);const png=await canvas.convertToBlob({type:'image/png'});if(png.size>20*1024*1024)throw new Error('PNG limit: 20 MiB');return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Image read failed'));reader.readAsDataURL(png);});}finally{image.close();}}
- window.__nestCollector={metrics,prepare,scroll,restore,pickRegion,discover,pickImages,readImage,readCandidate:id=>{const item=candidateMap.get(id);if(!item)throw new Error('이미지 목록이 바뀌었습니다. 다시 선택하세요.');return readImage(item.url);},removeOverlay};
+ window.__nestCollector={metrics,prepare,scroll,restore,pickRegion,discover,discoverVideos,pickImages:(...args)=>pickMedia(...args),pickVideos:(jobId,candidates)=>pickMedia(jobId,candidates,true),readImage,readCandidate:id=>{const item=candidateMap.get(id);if(!item)throw new Error('이미지 목록이 바뀌었습니다. 다시 선택하세요.');return readImage(item.url);},removeOverlay};
 })();

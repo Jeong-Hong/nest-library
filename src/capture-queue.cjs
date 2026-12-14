@@ -6,7 +6,7 @@ const {checkedURL}=require('./capture.cjs');
 const {isImageItem}=require('./image-formats.cjs');
 const MAX_PENDING=128,MAX_BYTES=128*1024*1024;
 function validate(input){
- if(!input||typeof input!=='object'||Array.isArray(input)||!['bookmark','download','image','screenshot'].includes(input.mode))throw new Error('Invalid browser capture');
+ if(!input||typeof input!=='object'||Array.isArray(input)||!['bookmark','download','video','image','screenshot'].includes(input.mode))throw new Error('Invalid browser capture');
  const allowed=new Set(['mode','url','title','tags','folderId','imageData','sourcePageUrl','sourceImageUrl','requestId']);if(Object.keys(input).some(k=>!allowed.has(k)))throw new Error('Unknown capture property');
  const out={mode:input.mode,url:checkedURL(input.url),title:String(input.title||'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,255),tags:input.tags||[],folderId:input.folderId||null};
  if(!Array.isArray(out.tags)||out.tags.length>200||out.tags.some(t=>typeof t!=='string'||!t.trim()||t.length>128))throw new Error('Invalid tags');
